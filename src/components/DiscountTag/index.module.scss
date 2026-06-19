@@ -1,0 +1,36 @@
+@use '@/styles/variables.scss' as *;
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 6rpx 16rpx;
+  border-radius: $radius-xs;
+  font-size: $font-size-xs;
+  line-height: 1.4;
+  margin-right: $spacing-xs;
+  margin-bottom: $spacing-xs;
+
+  &.coupon {
+    background: linear-gradient(135deg, #FFE8CC 0%, #FFD9B3 100%);
+    color: $color-primary-dark;
+  }
+
+  &.full_reduction {
+    background: linear-gradient(135deg, #FFE5E5 0%, #FFCCCC 100%);
+    color: $color-error;
+  }
+
+  &.disabled {
+    background: $color-bg-hover;
+    color: $color-text-tertiary;
+  }
+}
+
+.name {
+  font-weight: $font-weight-medium;
+  margin-right: 8rpx;
+}
+
+.value {
+  font-weight: $font-weight-semibold;
+}
