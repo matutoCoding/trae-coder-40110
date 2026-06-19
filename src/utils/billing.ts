@@ -4,11 +4,16 @@ import type { Bill, BillItem } from '@/types/billing';
 import { calculateDiscount } from './discount';
 import { formatDate } from './date';
 
+export interface GenerateBillResult extends Bill {
+  hadNegativeProtection: boolean;
+}
+
 export const generateBillFromBooking = (
   booking: Booking,
   discounts: Discount[],
+  customOrder?: string[],
   extraItems?: Omit<BillItem, 'id' | 'amount'>[]
-): Bill => {
+): GenerateBillResult => {
   const items: BillItem[] = [
     {
       id: `room-${booking.id}`,
@@ -34,11 +39,11 @@ export const generateBillFromBooking = (
 
   const originalAmount = Number(items.reduce((sum, it) => sum + it.amount, 0).toFixed(2));
 
-  const calcResult = calculateDiscount(originalAmount, discounts);
+  const calcResult = calculateDiscount(originalAmount, discounts, customOrder);
 
   const now = formatDate(new Date(), 'YYYY-MM-DD');
 
-  const bill: Bill = {
+  const bill: GenerateBillResult = {
     id: `bill-${Date.now()}`,
     billNo: `BL${Date.now()}`,
     bookingId: booking.id,
@@ -56,6 +61,7 @@ export const generateBillFromBooking = (
     statusText: '待支付',
     discountApplications: calcResult.applications,
     issueDate: now,
+    hadNegativeProtection: calcResult.hadNegativeProtection,
     createdAt: formatDate(new Date(), 'YYYY-MM-DD HH:mm:ss')
   };
 
@@ -64,7 +70,8 @@ export const generateBillFromBooking = (
     originalAmount,
     discountAmount: calcResult.totalDiscount,
     finalAmount: calcResult.finalAmount,
-    hadNegativeProtection: calcResult.hadNegativeProtection
+    hadNegativeProtection: calcResult.hadNegativeProtection,
+    calculationOrder: calcResult.calculationOrder
   });
 
   return bill;

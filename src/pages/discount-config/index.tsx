@@ -1,34 +1,51 @@
-import React, { useState } from 'react';
+import React, { useMemo } from 'react';
 import { View, Text } from '@tarojs/components';
 import Taro from '@tarojs/taro';
 import styles from './index.module.scss';
-import { mockDiscounts } from '@/data/discounts';
+import { useAppStore } from '@/store/AppContext';
 import { formatDiscountValue } from '@/utils/discount';
 import type { Discount } from '@/types/discount';
 
 const DiscountConfigPage: React.FC = () => {
-  const [discounts, setDiscounts] = useState<Discount[]>(
-    [...mockDiscounts].sort((a, b) => a.priority - b.priority)
-  );
+  const { discounts, discountOrder, toggleDiscount, updateDiscountOrder, updateDiscounts } = useAppStore();
 
-  const toggleDiscount = (id: string) => {
-    setDiscounts(prev => prev.map(d =>
-      d.id === id ? { ...d, isEnabled: !d.isEnabled } : d
-    ));
-    const target = discounts.find(d => d.id === id);
-    console.log('[DiscountConfig] 切换优惠状态:', { id, name: target?.name, enabled: !target?.isEnabled });
+  const orderedDiscounts = useMemo(() => {
+    const ordered = discountOrder
+      .map(id => discounts.find(d => d.id === id))
+      .filter((d): d is Discount => d !== undefined);
+    const remaining = discounts.filter(d => !discountOrder.includes(d.id));
+    return [...ordered, ...remaining];
+  }, [discounts, discountOrder]);
+
+  const handleMove = (id: string, direction: 'up' | 'down') => {
+    const index = discountOrder.indexOf(id);
+    if (index === -1) return;
+    const targetIndex = direction === 'up' ? index - 1 : index + 1;
+    const allIds = orderedDiscounts.map(d => d.id);
+    if (targetIndex < 0 || targetIndex >= allIds.length) return;
+
+    const newOrder = [...allIds];
+    const currentIdx = newOrder.indexOf(id);
+    const targetIdx = direction === 'up' ? currentIdx - 1 : currentIdx + 1;
+    if (targetIdx < 0 || targetIdx >= newOrder.length) return;
+
+    [newOrder[currentIdx], newOrder[targetIdx]] = [newOrder[targetIdx], newOrder[currentIdx]];
+    updateDiscountOrder(newOrder);
+
+    const updated = newOrder.map((id, idx) => {
+      const d = discounts.find(x => x.id === id);
+      return d ? { ...d, priority: idx + 1 } : d!;
+    }).filter(Boolean);
+    const rest = discounts.filter(d => !newOrder.includes(d.id));
+    updateDiscounts([...updated, ...rest]);
+
+    console.log('[DiscountConfig] 调整优惠顺序:', newOrder);
   };
 
-  const moveDiscount = (index: number, direction: 'up' | 'down') => {
-    const targetIndex = direction === 'up' ? index - 1 : index + 1;
-    if (targetIndex < 0 || targetIndex >= discounts.length) return;
-
-    setDiscounts(prev => {
-      const newList = [...prev];
-      [newList[index], newList[targetIndex]] = [newList[targetIndex], newList[index]];
-      return newList.map((d, i) => ({ ...d, priority: i + 1 }));
-    });
-    console.log('[DiscountConfig] 调整优先级:', { index, direction });
+  const handleToggle = (id: string) => {
+    toggleDiscount(id);
+    const target = discounts.find(d => d.id === id);
+    console.log('[DiscountConfig] 切换优惠状态:', { id, name: target?.name, enabled: !target?.isEnabled });
   };
 
   const handleAdd = () => {
@@ -47,14 +64,14 @@ const DiscountConfigPage: React.FC = () => {
         💡 优惠按优先级从高到低依次应用。先满减后折扣 vs 先折扣后满减，最终金额不同。系统会自动兜底确保金额不为负。
       </View>
 
-      {discounts.map((discount, index) => (
+      {orderedDiscounts.map((discount, index) => (
         <View
           key={discount.id}
           className={styles.discountCard}
           onClick={() => handleEdit(discount)}
         >
           <View className={`${styles.priorityBadge} ${styles[discount.type]}`}>
-            {discount.priority}
+            {index + 1}
           </View>
 
           <View className={styles.discountHeader}>
@@ -78,13 +95,13 @@ const DiscountConfigPage: React.FC = () => {
             <View className={styles.orderControls}>
               <View
                 className={styles.orderBtn}
-                onClick={() => moveDiscount(index, 'up')}
+                onClick={() => handleMove(discount.id, 'up')}
               >
                 ↑
               </View>
               <View
                 className={styles.orderBtn}
-                onClick={() => moveDiscount(index, 'down')}
+                onClick={() => handleMove(discount.id, 'down')}
               >
                 ↓
               </View>
@@ -94,7 +111,7 @@ const DiscountConfigPage: React.FC = () => {
               <Text className={styles.switchLabel}>{discount.isEnabled ? '已启用' : '已停用'}</Text>
               <View
                 className={`${styles.switch} ${discount.isEnabled ? styles.on : ''}`}
-                onClick={() => toggleDiscount(discount.id)}
+                onClick={() => handleToggle(discount.id)}
               >
                 <View className={styles.switchDot} />
               </View>

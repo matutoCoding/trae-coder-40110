@@ -4,23 +4,20 @@ import Taro from '@tarojs/taro';
 import styles from './index.module.scss';
 import DiscountTag from '@/components/DiscountTag';
 import EmptyState from '@/components/EmptyState';
-import { mockBills } from '@/data/bills';
-import { mockDiscounts } from '@/data/discounts';
+import { useAppStore } from '@/store/AppContext';
 import { calculateDiscount, formatDiscountValue } from '@/utils/discount';
-import type { Bill, BillStatus } from '@/types/billing';
+import type { BillStatus } from '@/types/billing';
 import type { Discount } from '@/types/discount';
 
 const BillingPage: React.FC = () => {
+  const { bills, discounts, discountOrder, updateDiscountOrder } = useAppStore();
   const [activeTab, setActiveTab] = useState<'list' | 'calc'>('list');
   const [filterStatus, setFilterStatus] = useState<BillStatus | 'all'>('all');
   const [inputAmount, setInputAmount] = useState<string>('1288');
-  const [discountOrder, setDiscountOrder] = useState<string[]>(
-    mockDiscounts.filter(d => d.isEnabled).map(d => d.id)
-  );
 
   const enabledDiscounts = useMemo(() =>
-    mockDiscounts.filter(d => d.isEnabled),
-    []
+    discounts.filter(d => d.isEnabled),
+    [discounts]
   );
 
   const orderedDiscounts = useMemo(() => {
@@ -33,20 +30,20 @@ const BillingPage: React.FC = () => {
 
   const calcResult = useMemo(() => {
     const amount = parseFloat(inputAmount) || 0;
-    return calculateDiscount(amount, orderedDiscounts, discountOrder);
-  }, [inputAmount, orderedDiscounts, discountOrder]);
+    return calculateDiscount(amount, discounts, discountOrder);
+  }, [inputAmount, discounts, discountOrder]);
 
   const filteredBills = useMemo(() => {
-    if (filterStatus === 'all') return mockBills;
-    return mockBills.filter(b => b.status === filterStatus);
-  }, [filterStatus]);
+    if (filterStatus === 'all') return bills;
+    return bills.filter(b => b.status === filterStatus);
+  }, [bills, filterStatus]);
 
   const totalUnpaid = useMemo(() =>
-    mockBills
+    bills
       .filter(b => b.status === 'unpaid' || b.status === 'partial')
       .reduce((s, b) => s + (b.finalAmount - b.paidAmount), 0)
       .toFixed(2),
-    []
+    [bills]
   );
 
   const moveDiscount = (index: number, direction: 'up' | 'down') => {
@@ -54,7 +51,7 @@ const BillingPage: React.FC = () => {
     const targetIndex = direction === 'up' ? index - 1 : index + 1;
     if (targetIndex < 0 || targetIndex >= newOrder.length) return;
     [newOrder[index], newOrder[targetIndex]] = [newOrder[targetIndex], newOrder[index]];
-    setDiscountOrder(newOrder);
+    updateDiscountOrder(newOrder);
     console.log('[Billing] 调整优惠顺序:', newOrder);
   };
 
@@ -88,8 +85,8 @@ const BillingPage: React.FC = () => {
             <Text className={styles.summaryTitle}>待收款总额</Text>
             <View className={styles.summaryAmount}>¥{totalUnpaid}</View>
             <View className={styles.summarySub}>
-              <Text className={styles.summarySubItem}>账单总数：{mockBills.length}</Text>
-              <Text className={styles.summarySubItem}>待支付：{mockBills.filter(b => b.status === 'unpaid').length}笔</Text>
+              <Text className={styles.summarySubItem}>账单总数：{bills.length}</Text>
+              <Text className={styles.summarySubItem}>待支付：{bills.filter(b => b.status === 'unpaid').length}笔</Text>
             </View>
           </View>
 
@@ -125,7 +122,7 @@ const BillingPage: React.FC = () => {
                 <View className={styles.billInfo}>
                   <Text className={styles.billInfoLabel}>客户</Text>
                   <Text className={styles.billInfoValue}>
-                    {bill.customerName} · {bill.petName ? bill.petName : ''}
+                    {bill.customerName} {bill.petName ? `· ${bill.petName}` : ''}
                   </Text>
                 </View>
                 <View className={styles.billInfo}>
@@ -208,32 +205,36 @@ const BillingPage: React.FC = () => {
               <View className={styles.cardTitle} style={{ marginBottom: 16, padding: 0 }}>
                 <Text style={{ fontSize: 28 }}>优惠顺序（从上到下依次应用）</Text>
               </View>
-              {orderedDiscounts.map((discount, index) => (
-                <View key={discount.id} className={styles.discountItem}>
-                  <View className={styles.discountOrder}>{index + 1}</View>
-                  <View className={styles.discountInfo}>
-                    <Text className={styles.discountName}>{discount.name}</Text>
-                    <Text className={styles.discountValue}>
-                      {formatDiscountValue(discount)}
-                      {discount.maxDiscount ? ` · 最高减¥${discount.maxDiscount}` : ''}
-                    </Text>
-                  </View>
-                  <View className={styles.orderBtns}>
-                    <View
-                      className={styles.orderBtn}
-                      onClick={() => moveDiscount(index, 'up')}
-                    >
-                      ↑
+              {orderedDiscounts.length === 0 ? (
+                <EmptyState icon="🎫" title="暂无可用优惠" desc="请先启用优惠" />
+              ) : (
+                orderedDiscounts.map((discount, index) => (
+                  <View key={discount.id} className={styles.discountItem}>
+                    <View className={styles.discountOrder}>{index + 1}</View>
+                    <View className={styles.discountInfo}>
+                      <Text className={styles.discountName}>{discount.name}</Text>
+                      <Text className={styles.discountValue}>
+                        {formatDiscountValue(discount)}
+                        {discount.maxDiscount ? ` · 最高减¥${discount.maxDiscount}` : ''}
+                      </Text>
                     </View>
-                    <View
-                      className={styles.orderBtn}
-                      onClick={() => moveDiscount(index, 'down')}
-                    >
-                      ↓
+                    <View className={styles.orderBtns}>
+                      <View
+                        className={styles.orderBtn}
+                        onClick={() => moveDiscount(index, 'up')}
+                      >
+                        ↑
+                      </View>
+                      <View
+                        className={styles.orderBtn}
+                        onClick={() => moveDiscount(index, 'down')}
+                      >
+                        ↓
+                      </View>
                     </View>
                   </View>
-                </View>
-              ))}
+                ))
+              )}
             </View>
 
             <View className={styles.calcResult}>
@@ -284,7 +285,7 @@ const BillingPage: React.FC = () => {
             <View style={{ fontSize: 26, color: '#666', lineHeight: 1.8 }}>
               <Text>1. 优惠按从上到下顺序依次应用</Text>
               {'\n'}
-              <Text>2. 折扣券按当前金额百分比计算</Text>
+              <Text>2. 折扣券按当前金额百分比计算（如9折优惠10%）</Text>
               {'\n'}
               <Text>3. 满减券按当前金额是否满足门槛计算</Text>
               {'\n'}

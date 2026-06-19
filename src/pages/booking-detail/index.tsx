@@ -1,18 +1,31 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { View, Text, Image } from '@tarojs/components';
 import Taro, { useRouter } from '@tarojs/taro';
 import styles from './index.module.scss';
-import { mockBookings } from '@/data/bookings';
-import { mockDiscounts } from '@/data/discounts';
+import { useAppStore } from '@/store/AppContext';
 import { generateBillFromBooking } from '@/utils/billing';
 import DiscountTag from '@/components/DiscountTag';
 
 const BookingDetailPage: React.FC = () => {
   const router = useRouter();
   const bookingId = router.params.id || 'bk001';
-  const booking = mockBookings.find(b => b.id === bookingId) || mockBookings[0];
 
-  const bill = generateBillFromBooking(booking, mockDiscounts.slice(0, 3));
+  const { bookings, discounts, discountOrder, addBill, hasBillForBooking } = useAppStore();
+
+  const booking = useMemo(
+    () => bookings.find(b => b.id === bookingId) || bookings[0],
+    [bookings, bookingId]
+  );
+
+  const bill = useMemo(() => {
+    if (!booking) return null;
+    return generateBillFromBooking(booking, discounts, discountOrder);
+  }, [booking, discounts, discountOrder]);
+
+  const alreadyHasBill = useMemo(
+    () => hasBillForBooking(bookingId),
+    [hasBillForBooking, bookingId]
+  );
 
   const handleCheckIn = () => {
     Taro.showToast({ title: '已办理入住', icon: 'success' });
@@ -20,11 +33,51 @@ const BookingDetailPage: React.FC = () => {
   };
 
   const handleGenerateBill = () => {
-    console.log('[BookingDetail] 生成账单:', bill);
+    if (!booking || !bill) return;
+
+    if (alreadyHasBill) {
+      Taro.showModal({
+        title: '账单已存在',
+        content: '该预订已生成过账单，是否重新生成？（会覆盖原有账单）',
+        confirmText: '重新生成',
+        success: (res) => {
+          if (res.confirm) {
+            doGenerateBill();
+          }
+        }
+      });
+      return;
+    }
+
+    doGenerateBill();
+  };
+
+  const doGenerateBill = () => {
+    if (!booking || !bill) return;
+
+    const finalBill = {
+      ...bill,
+      id: `bill_${booking.id}_${Date.now()}`,
+      billNo: `BL${Date.now()}`,
+      bookingId: booking.id,
+      orderNo: booking.orderNo,
+      petId: booking.petId,
+      petName: booking.pet?.name
+    };
+
+    addBill(finalBill);
+    console.log('[BookingDetail] 账单已生成并加入列表:', finalBill.billNo);
+
     Taro.showModal({
-      title: '账单已生成',
-      content: `订单号：${bill.billNo}\n应付金额：¥${bill.finalAmount.toFixed(2)}`,
-      showCancel: false
+      title: '账单生成成功',
+      content: `账单号：${finalBill.billNo}\n应付金额：¥${finalBill.finalAmount.toFixed(2)}\n\n可在「账单」页面查看详情`,
+      confirmText: '去查看',
+      cancelText: '知道了',
+      success: (res) => {
+        if (res.confirm) {
+          Taro.switchTab({ url: '/pages/billing/index' });
+        }
+      }
     });
   };
 
@@ -32,6 +85,10 @@ const BookingDetailPage: React.FC = () => {
     Taro.showToast({ title: '编辑功能开发中', icon: 'none' });
     console.log('[BookingDetail] 编辑预订:', bookingId);
   };
+
+  if (!booking) {
+    return <View className={styles.container}>预订不存在</View>;
+  }
 
   return (
     <View className={styles.container}>
@@ -92,51 +149,67 @@ const BookingDetailPage: React.FC = () => {
           </View>
         </View>
 
-        <View className={styles.card}>
-          <Text className={styles.sectionTitle}>💰 费用明细</Text>
-          <View className={styles.priceRow}>
-            <Text className={styles.priceLabel}>房费（¥{booking.dailyPrice} × {booking.days}晚）</Text>
-            <Text className={styles.priceValue}>¥{booking.baseAmount.toFixed(2)}</Text>
-          </View>
-          {bill.discountApplications.length > 0 && (
-            <View style={{ marginVertical: 16 }}>
-              <Text className={styles.priceLabel} style={{ marginBottom: 8 }}>优惠应用：</Text>
-              <View>
-                {bill.discountApplications.map(app => (
-                  <View key={app.discountId} style={{ marginBottom: 4 }}>
-                    <DiscountTag
-                      discount={{
-                        id: app.discountId,
-                        name: app.discountName,
-                        type: app.discountType,
-                        typeText: '',
-                        scope: 'all',
-                        scopeText: '',
-                        description: '',
-                        value: 0,
-                        minAmount: 0,
-                        priority: 0,
-                        isEnabled: true
-                      }}
-                      showValue={false}
-                    />
-                    <Text style={{ fontSize: 24, color: '#4CAF50' }}> -¥{app.discountAmount.toFixed(2)}</Text>
+        {bill && (
+          <View className={styles.card}>
+            <View style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <Text className={styles.sectionTitle}>💰 费用明细</Text>
+              {alreadyHasBill && (
+                <Text style={{ fontSize: 22, color: '#4CAF50' }}>✓ 已生成账单</Text>
+              )}
+            </View>
+            <View className={styles.priceRow}>
+              <Text className={styles.priceLabel}>房费（¥{booking.dailyPrice} × {booking.days}晚）</Text>
+              <Text className={styles.priceValue}>¥{booking.baseAmount.toFixed(2)}</Text>
+            </View>
+            {bill.discountApplications.length > 0 && (
+              <View style={{ marginVertical: 16 }}>
+                <Text className={styles.priceLabel} style={{ marginBottom: 8 }}>优惠应用（共{bill.discountApplications.length}项）：</Text>
+                {bill.discountApplications.map((app, idx) => (
+                  <View key={app.discountId} style={{ marginBottom: 8, paddingLeft: 16 }}>
+                    <View style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+                      <Text style={{ fontSize: 24, color: '#999' }}>{idx + 1}.</Text>
+                      <DiscountTag
+                        discount={{
+                          id: app.discountId,
+                          name: app.discountName,
+                          type: app.discountType,
+                          typeText: '',
+                          scope: 'all',
+                          scopeText: '',
+                          description: '',
+                          value: 0,
+                          minAmount: 0,
+                          priority: 0,
+                          isEnabled: true
+                        }}
+                        showValue={false}
+                      />
+                      <Text style={{ fontSize: 24, color: '#4CAF50' }}> -¥{app.discountAmount.toFixed(2)}</Text>
+                    </View>
+                    <Text style={{ fontSize: 22, color: '#bbb', paddingLeft: 28 }}>
+                      计算: ¥{app.originalAmount.toFixed(2)} → ¥{app.finalAmount.toFixed(2)}
+                    </Text>
                   </View>
                 ))}
               </View>
+            )}
+            {bill.discountAmount > 0 && (
+              <View className={styles.priceRow}>
+                <Text className={styles.priceLabel}>优惠减免</Text>
+                <Text className={styles.priceValue} style={{ color: '#4CAF50' }}>-¥{bill.discountAmount.toFixed(2)}</Text>
+              </View>
+            )}
+            <View className={styles.totalRow}>
+              <Text className={styles.totalLabel}>应付金额</Text>
+              <Text className={styles.totalValue}>¥{bill.finalAmount.toFixed(2)}</Text>
             </View>
-          )}
-          {bill.discountAmount > 0 && (
-            <View className={styles.priceRow}>
-              <Text className={styles.priceLabel}>优惠减免</Text>
-              <Text className={styles.priceValue} style={{ color: '#4CAF50' }}>-¥{bill.discountAmount.toFixed(2)}</Text>
-            </View>
-          )}
-          <View className={styles.totalRow}>
-            <Text className={styles.totalLabel}>应付金额</Text>
-            <Text className={styles.totalValue}>¥{bill.finalAmount.toFixed(2)}</Text>
+            {bill.hadNegativeProtection && (
+              <Text style={{ fontSize: 22, color: '#FF9800', marginTop: 8 }}>
+                ⚠️ 负值兜底保护：优惠后金额不低于0元
+              </Text>
+            )}
           </View>
-        </View>
+        )}
       </View>
 
       <View className={styles.footer}>
@@ -144,7 +217,7 @@ const BookingDetailPage: React.FC = () => {
           编辑预订
         </View>
         <View className={`${styles.btn} ${styles.primary}`} onClick={booking.status === 'confirmed' ? handleCheckIn : handleGenerateBill}>
-          {booking.status === 'confirmed' ? '办理入住' : '生成账单'}
+          {booking.status === 'confirmed' ? '办理入住' : alreadyHasBill ? '重新生成账单' : '生成账单'}
         </View>
       </View>
     </View>

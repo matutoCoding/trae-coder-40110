@@ -6,7 +6,7 @@ import CalendarView from '@/components/CalendarView';
 import RoomCard from '@/components/RoomCard';
 import EmptyState from '@/components/EmptyState';
 import { mockRooms, getRoomStatusText } from '@/data/rooms';
-import { mockBookings } from '@/data/bookings';
+import { useAppStore } from '@/store/AppContext';
 import { formatDate } from '@/utils/date';
 import type { RoomStatus } from '@/types/room';
 
@@ -14,21 +14,44 @@ type FilterType = 'all' | RoomStatus;
 type ViewType = 'list' | 'schedule';
 
 const SchedulePage: React.FC = () => {
+  const { bookings } = useAppStore();
   const [filter, setFilter] = useState<FilterType>('all');
   const [viewType, setViewType] = useState<ViewType>('list');
   const [selectedDate, setSelectedDate] = useState(formatDate(new Date(), 'YYYY-MM-DD'));
 
-  const statusCounts = useMemo(() => ({
-    all: mockRooms.length,
-    available: mockRooms.filter(r => r.status === 'available').length,
-    occupied: mockRooms.filter(r => r.status === 'occupied').length,
-    cleaning: mockRooms.filter(r => r.status === 'cleaning').length
-  }), []);
+  const getRoomStatusByDate = (roomId: string, date: string): RoomStatus => {
+    const booking = bookings.find(b => {
+      return b.roomId === roomId &&
+        date >= b.checkInDate &&
+        date < b.checkOutDate &&
+        (b.status === 'checked_in' || b.status === 'confirmed');
+    });
+
+    if (booking) {
+      return booking.status === 'checked_in' ? 'occupied' : 'occupied';
+    }
+
+    const room = mockRooms.find(r => r.id === roomId);
+    return room?.status || 'available';
+  };
+
+  const statusCounts = useMemo(() => {
+    const today = formatDate(new Date(), 'YYYY-MM-DD');
+    const counts = { all: mockRooms.length, available: 0, occupied: 0, cleaning: 0 };
+    mockRooms.forEach(room => {
+      const status = getRoomStatusByDate(room.id, today);
+      if (status === 'available') counts.available++;
+      if (status === 'occupied') counts.occupied++;
+      if (status === 'cleaning') counts.cleaning++;
+    });
+    return counts;
+  }, [bookings]);
 
   const filteredRooms = useMemo(() => {
     if (filter === 'all') return mockRooms;
-    return mockRooms.filter(r => r.status === filter);
-  }, [filter]);
+    const today = formatDate(new Date(), 'YYYY-MM-DD');
+    return mockRooms.filter(r => getRoomStatusByDate(r.id, today) === filter);
+  }, [filter, bookings]);
 
   const get7DaySchedule = (roomId: string) => {
     const today = new Date();
@@ -38,23 +61,7 @@ const SchedulePage: React.FC = () => {
       const d = new Date(today);
       d.setDate(d.getDate() + i);
       const dateStr = formatDate(d, 'YYYY-MM-DD');
-
-      const booking = mockBookings.find(b => {
-        return b.roomId === roomId &&
-          dateStr >= b.checkInDate &&
-          dateStr < b.checkOutDate;
-      });
-
-      let status: RoomStatus = 'available';
-      if (booking) {
-        if (booking.status === 'checked_in' || booking.status === 'confirmed') {
-          status = 'occupied';
-        }
-      } else {
-        const room = mockRooms.find(r => r.id === roomId);
-        if (room) status = room.status;
-      }
-
+      const status = getRoomStatusByDate(roomId, dateStr);
       schedule.push({ date: dateStr, status });
     }
     return schedule;
@@ -117,13 +124,17 @@ const SchedulePage: React.FC = () => {
         ) : viewType === 'list' ? (
           <View className={styles.roomList}>
             {filteredRooms.map(room => (
-              <RoomCard key={room.id} room={room} />
+              <RoomCard key={room.id} room={{
+                ...room,
+                status: getRoomStatusByDate(room.id, formatDate(new Date(), 'YYYY-MM-DD'))
+              }} />
             ))}
           </View>
         ) : (
           <View className={styles.roomList}>
             {filteredRooms.map(room => {
               const schedule = get7DaySchedule(room.id);
+              const todayStatus = getRoomStatusByDate(room.id, formatDate(new Date(), 'YYYY-MM-DD'));
               return (
                 <View
                   key={room.id}
@@ -134,8 +145,8 @@ const SchedulePage: React.FC = () => {
                     <Text className={styles.roomName}>{room.name}</Text>
                     <Text className={styles.roomNo}>{room.roomNumber}</Text>
                     <Text className={styles.roomPrice}>¥{room.pricePerDay}/晚</Text>
-                    <View className={`${styles.roomStatusBadge} ${styles[room.status]}`}>
-                      {getRoomStatusText(room.status)}
+                    <View className={`${styles.roomStatusBadge} ${styles[todayStatus]}`}>
+                      {getRoomStatusText(todayStatus)}
                     </View>
                   </View>
                   <View className={styles.scheduleBar}>

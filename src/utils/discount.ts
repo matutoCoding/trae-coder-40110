@@ -5,6 +5,8 @@ export const calculateDiscount = (
   discounts: Discount[],
   customOrder?: string[]
 ): DiscountCalculationResult => {
+  console.log('[DiscountCalc] 输入:', { originalAmount, discountCount: discounts?.length, customOrder });
+
   if (!discounts || discounts.length === 0) {
     return {
       originalAmount,
@@ -29,26 +31,33 @@ export const calculateDiscount = (
       .sort((a, b) => a.priority - b.priority);
   }
 
+  console.log('[DiscountCalc] 计算顺序:', sortedDiscounts.map(d => `${d.name}(${d.type})`));
+
   const applications: DiscountApplication[] = [];
   const calculationOrder: string[] = [];
-  let currentAmount = originalAmount;
+  let currentAmount = Number(originalAmount.toFixed(2));
   let hadNegativeProtection = false;
 
   for (const discount of sortedDiscounts) {
     if (currentAmount < discount.minAmount) {
+      console.log(`[DiscountCalc] 跳过 ${discount.name}: 当前金额 ¥${currentAmount} < 门槛 ¥${discount.minAmount}`);
       continue;
     }
 
     let discountAmount = 0;
 
     if (discount.type === 'coupon') {
-      discountAmount = Number((currentAmount * (discount.value / 100)).toFixed(2));
+      const discountRate = (100 - discount.value) / 100;
+      discountAmount = Number((currentAmount * discountRate).toFixed(2));
+      console.log(`[DiscountCalc] ${discount.name}(折扣): ¥${currentAmount} × ${discountRate.toFixed(2)} = -¥${discountAmount}`);
       if (discount.maxDiscount && discountAmount > discount.maxDiscount) {
+        console.log(`[DiscountCalc] 触发上限: 限制为 ¥${discount.maxDiscount}`);
         discountAmount = discount.maxDiscount;
       }
     } else if (discount.type === 'full_reduction') {
       const times = Math.floor(currentAmount / discount.minAmount);
       discountAmount = times * discount.value;
+      console.log(`[DiscountCalc] ${discount.name}(满减): 满¥${discount.minAmount}减¥${discount.value} × ${times}次 = -¥${discountAmount}`);
     }
 
     if (discountAmount > 0) {
@@ -58,7 +67,7 @@ export const calculateDiscount = (
         discountAmount = currentAmount;
         newAmount = 0;
         hadNegativeProtection = true;
-        console.log('[DiscountCalc] 负值兜底触发，优惠金额调整为:', discountAmount);
+        console.log('[DiscountCalc] ⚠️ 负值兜底触发，优惠金额调整为:', discountAmount);
       }
 
       applications.push({
@@ -74,26 +83,25 @@ export const calculateDiscount = (
       currentAmount = newAmount;
 
       if (currentAmount <= 0) {
+        console.log('[DiscountCalc] 金额已归零，停止后续优惠');
         break;
       }
     }
   }
 
   const totalDiscount = Number(applications.reduce((sum, app) => sum + app.discountAmount, 0).toFixed(2));
-  const finalAmount = Number((originalAmount - totalDiscount).toFixed(2));
+  const finalAmount = Number(Math.max(0, originalAmount - totalDiscount).toFixed(2));
 
-  console.log('[DiscountCalc] 计算完成:', {
-    originalAmount,
-    totalDiscount,
-    finalAmount,
-    hadNegativeProtection,
-    order: calculationOrder
-  });
+  console.log('[DiscountCalc] === 计算完成 ===');
+  console.log('[DiscountCalc] 原价: ¥', originalAmount);
+  console.log('[DiscountCalc] 总优惠: ¥', totalDiscount);
+  console.log('[DiscountCalc] 应付: ¥', finalAmount);
+  console.log('[DiscountCalc] 负值兜底:', hadNegativeProtection);
 
   return {
-    originalAmount,
+    originalAmount: Number(originalAmount.toFixed(2)),
     totalDiscount,
-    finalAmount: Math.max(0, finalAmount),
+    finalAmount,
     applications,
     calculationOrder,
     hadNegativeProtection

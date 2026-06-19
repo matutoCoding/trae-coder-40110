@@ -1,17 +1,17 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { View, Text, ScrollView } from '@tarojs/components';
 import Taro from '@tarojs/taro';
 import styles from './index.module.scss';
 import StatCard from '@/components/StatCard';
-import PetAvatar from '@/components/PetAvatar';
 import BookingCard from '@/components/BookingCard';
-import { mockBookings } from '@/data/bookings';
+import { useAppStore } from '@/store/AppContext';
 import { mockRooms } from '@/data/rooms';
-import { mockBills } from '@/data/bills';
 import { mockFeedingRecords } from '@/data/pets';
 import { formatDate } from '@/utils/date';
 
 const HomePage: React.FC = () => {
+  const { bookings, bills } = useAppStore();
+
   const today = formatDate(new Date(), 'YYYY年MM月DD日');
   const weekday = formatDate(new Date(), 'dddd');
   const weekdayMap: Record<string, string> = {
@@ -24,10 +24,22 @@ const HomePage: React.FC = () => {
     Saturday: '周六'
   };
 
-  const checkedInBookings = mockBookings.filter(b => b.status === 'checked_in');
-  const pendingBookings = mockBookings.filter(b => b.status === 'pending');
-  const confirmedBookings = mockBookings.filter(b => b.status === 'confirmed');
-  const unpaidBills = mockBills.filter(b => b.status === 'unpaid' || b.status === 'partial');
+  const checkedInBookings = useMemo(() =>
+    bookings.filter(b => b.status === 'checked_in'),
+    [bookings]
+  );
+  const pendingBookings = useMemo(() =>
+    bookings.filter(b => b.status === 'pending'),
+    [bookings]
+  );
+  const confirmedBookings = useMemo(() =>
+    bookings.filter(b => b.status === 'confirmed'),
+    [bookings]
+  );
+  const unpaidBills = useMemo(() =>
+    bills.filter(b => b.status === 'unpaid' || b.status === 'partial'),
+    [bills]
+  );
   const pendingFeedings = mockFeedingRecords.filter(f => !f.checkedIn);
   const occupiedRooms = mockRooms.filter(r => r.status === 'occupied');
   const availableRooms = mockRooms.filter(r => r.status === 'available');
@@ -39,10 +51,10 @@ const HomePage: React.FC = () => {
         Taro.showToast({ title: '快速入住', icon: 'none' });
         break;
       case 'booking':
-        Taro.navigateTo({ url: '/pages/schedule/index' });
+        Taro.switchTab({ url: '/pages/schedule/index' });
         break;
       case 'recurring':
-        Taro.navigateTo({ url: '/pages/recurring/index' });
+        Taro.switchTab({ url: '/pages/recurring/index' });
         break;
       case 'feeding':
         Taro.navigateTo({ url: '/pages/feeding-checkin/index' });
@@ -143,7 +155,7 @@ const HomePage: React.FC = () => {
                 </View>
               )}
               {unpaidBills.length > 0 && (
-                <View className={styles.todoItem}>
+                <View className={styles.todoItem} onClick={() => Taro.switchTab({ url: '/pages/billing/index' })}>
                   <View className={`${styles.todoIcon} ${styles.success}`}>💳</View>
                   <View className={styles.todoContent}>
                     <Text className={styles.todoTitle}>待收款账单</Text>
@@ -158,7 +170,7 @@ const HomePage: React.FC = () => {
           <View className={styles.section}>
             <View className={styles.sectionHeader}>
               <Text className={styles.sectionTitle}>在住宠物</Text>
-              <Text className={styles.seeAll} onClick={() => Taro.navigateTo({ url: '/pages/schedule/index' })}>
+              <Text className={styles.seeAll} onClick={() => Taro.switchTab({ url: '/pages/schedule/index' })}>
                 查看全部 ›
               </Text>
             </View>

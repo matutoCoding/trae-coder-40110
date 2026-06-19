@@ -1,75 +1,164 @@
-import React, { useState } from 'react';
-import { View, Text, Image } from '@tarojs/components';
+import React, { useState, useMemo } from 'react';
+import { View, Text, Image, Input } from '@tarojs/components';
 import Taro from '@tarojs/taro';
 import styles from './index.module.scss';
 import EmptyState from '@/components/EmptyState';
-import { mockRecurrenceRules, mockBookings } from '@/data/bookings';
-import { getWeekdayName, generateWeeklyDates, formatDate } from '@/utils/date';
-import type { RecurrenceRule } from '@/types/booking';
+import { useAppStore } from '@/store/AppContext';
+import { getWeekdayName, generateWeeklyDates, formatDate, getDaysDiff } from '@/utils/date';
+import type { Booking, RecurrenceRule } from '@/types/booking';
+import { mockRooms } from '@/data/rooms';
 
 interface RuleWithBookings extends RecurrenceRule {
-  generatedBookings: typeof mockBookings;
+  generatedBookings: Booking[];
 }
 
 const RecurringPage: React.FC = () => {
-  const [rules, setRules] = useState<RuleWithBookings[]>(
-    mockRecurrenceRules.map(rule => ({
-      ...rule,
-      generatedBookings: mockBookings.filter(b => b.recurringRuleId === rule.id)
-    }))
-  );
+  const {
+    bookings,
+    recurrenceRules,
+    addBookings,
+    updateBooking,
+    updateRecurrenceRule
+  } = useAppStore();
+
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [editingBookingId, setEditingBookingId] = useState<string | null>(null);
+  const [editCheckIn, setEditCheckIn] = useState('');
+  const [editCheckOut, setEditCheckOut] = useState('');
+  const [editPrice, setEditPrice] = useState('');
+
+  const rulesWithBookings = useMemo<RuleWithBookings[]>(() =>
+    recurrenceRules.map(rule => ({
+      ...rule,
+      generatedBookings: bookings.filter(b => b.recurringRuleId === rule.id)
+    })),
+    [recurrenceRules, bookings]
+  );
 
   const toggleExpand = (id: string) => {
     setExpandedId(prev => prev === id ? null : id);
   };
 
   const toggleRuleStatus = (id: string) => {
-    setRules(prev => prev.map(r =>
-      r.id === id ? { ...r, isActive: !r.isActive } : r
-    ));
-    Taro.showToast({ title: '状态已更新', icon: 'success' });
-    console.log('[Recurring] 切换规则状态:', id);
+    const rule = recurrenceRules.find(r => r.id === id);
+    if (rule) {
+      updateRecurrenceRule(id, { isActive: !rule.isActive });
+      Taro.showToast({ title: '状态已更新', icon: 'success' });
+      console.log('[Recurring] 切换规则状态:', id);
+    }
   };
 
   const handleGenerate = (rule: RuleWithBookings) => {
+    const existingDates = new Set(
+      rule.generatedBookings.map(b => b.checkInDate)
+    );
+
+    const todayStr = formatDate(new Date(), 'YYYY-MM-DD');
+    const nextDates = generateWeeklyDates(todayStr, rule.weekdays, 4);
+
+    const newDates = nextDates.filter(d => !existingDates.has(d.checkIn));
+
+    if (newDates.length === 0) {
+      Taro.showModal({
+        title: '无需生成',
+        content: '未来4周的预订已全部生成，没有重复的日期需要添加。',
+        showCancel: false
+      });
+      console.log('[Recurring] 无可生成日期，全部已存在');
+      return;
+    }
+
     Taro.showModal({
       title: '批量生成预订',
-      content: `将根据规则"${rule.name}"生成未来4周的预订，确认继续？`,
+      content: `将根据规则"${rule.name}"生成未来4周共${newDates.length}条新预订（已跳过${nextDates.length - newDates.length}条已存在的），确认继续？`,
       confirmText: '生成',
       success: (res) => {
         if (res.confirm) {
-          const dates = generateWeeklyDates(formatDate(new Date(), 'YYYY-MM-DD'), rule.weekdays, 4);
-          console.log('[Recurring] 批量生成预订:', { ruleId: rule.id, count: dates.length, dates });
+          console.log('[Recurring] 批量生成预订:', { ruleId: rule.id, count: newDates.length, dates: newDates });
           Taro.showLoading({ title: '生成中...' });
+
+          const room = mockRooms.find(r => r.id === rule.roomId);
+          const newBookings: Booking[] = newDates.map((d, idx) => {
+            const days = getDaysDiff(d.checkIn, d.checkOut);
+            return {
+              id: `bk_gen_${rule.id}_${Date.now()}_${idx}`,
+              orderNo: `DD${Date.now()}${idx}`,
+              petId: rule.petId,
+              pet: rule.pet,
+              roomId: rule.roomId,
+              roomName: rule.roomName.split('（')[0],
+              roomNumber: room?.roomNumber || '',
+              checkInDate: d.checkIn,
+              checkOutDate: d.checkOut,
+              days,
+              dailyPrice: rule.dailyPrice,
+              baseAmount: Number((days * rule.dailyPrice).toFixed(2)),
+              status: 'confirmed',
+              statusText: '已确认',
+              customerName: rule.pet.name + '主人',
+              customerPhone: '',
+              recurringRuleId: rule.id,
+              createdAt: formatDate(new Date(), 'YYYY-MM-DD HH:mm:ss')
+            };
+          });
+
           setTimeout(() => {
+            addBookings(newBookings);
+            updateRecurrenceRule(rule.id, {
+              generatedCount: rule.generatedCount + newDates.length
+            });
             Taro.hideLoading();
-            Taro.showToast({ title: `成功生成${dates.length}条预订`, icon: 'success' });
-            setRules(prev => prev.map(r =>
-              r.id === rule.id
-                ? { ...r, generatedCount: r.generatedCount + dates.length }
-                : r
-            ));
-          }, 800);
+            Taro.showToast({ title: `成功生成${newDates.length}条预订`, icon: 'success' });
+          }, 500);
         }
       }
     });
   };
 
-  const handleEditBooking = (bookingId: string) => {
-    console.log('[Recurring] 编辑预订:', bookingId);
-    Taro.showActionSheet({
-      itemList: ['修改入住日期', '修改离店日期', '调整价格', '取消预订'],
-      success: (res) => {
-        const actions = ['修改入住日期', '修改离店日期', '调整价格', '取消预订'];
-        Taro.showToast({ title: `${actions[res.tapIndex]}功能开发中`, icon: 'none' });
-      }
+  const startEditBooking = (booking: Booking) => {
+    setEditingBookingId(booking.id);
+    setEditCheckIn(booking.checkInDate);
+    setEditCheckOut(booking.checkOutDate);
+    setEditPrice(String(booking.dailyPrice));
+    console.log('[Recurring] 开始编辑预订:', booking.id);
+  };
+
+  const saveEditBooking = () => {
+    if (!editingBookingId) return;
+
+    const booking = bookings.find(b => b.id === editingBookingId);
+    if (!booking) return;
+
+    const days = getDaysDiff(editCheckIn, editCheckOut);
+    if (days <= 0) {
+      Taro.showToast({ title: '离店日期需晚于入住日期', icon: 'none' });
+      return;
+    }
+
+    const dailyPrice = parseFloat(editPrice) || 0;
+    if (dailyPrice <= 0) {
+      Taro.showToast({ title: '请输入有效价格', icon: 'none' });
+      return;
+    }
+
+    const baseAmount = Number((days * dailyPrice).toFixed(2));
+
+    updateBooking(editingBookingId, {
+      checkInDate: editCheckIn,
+      checkOutDate: editCheckOut,
+      days,
+      dailyPrice,
+      baseAmount
     });
+
+    setEditingBookingId(null);
+    Taro.showToast({ title: '修改成功', icon: 'success' });
+    console.log('[Recurring] 预订已更新:', { id: editingBookingId, days, dailyPrice, baseAmount });
   };
 
   const handleCreate = () => {
-    console.log('[Recurring] 新建周期规则');
     Taro.showToast({ title: '新建功能开发中', icon: 'none' });
+    console.log('[Recurring] 新建周期规则');
   };
 
   return (
@@ -82,14 +171,14 @@ const RecurringPage: React.FC = () => {
         </View>
       </View>
 
-      {rules.length === 0 ? (
+      {rulesWithBookings.length === 0 ? (
         <EmptyState
           icon="🔄"
           title="暂无周期规则"
           desc="点击右上角新建常客周期寄养规则"
         />
       ) : (
-        rules.map(rule => (
+        rulesWithBookings.map(rule => (
           <View key={rule.id} className={styles.ruleCard}>
             <View className={styles.ruleHeader} onClick={() => toggleExpand(rule.id)}>
               <Image className={styles.petAvatar} src={rule.pet.avatar} mode="aspectFill" />
@@ -139,30 +228,120 @@ const RecurringPage: React.FC = () => {
               </View>
             </View>
 
-            {expandedId === rule.id && rule.generatedBookings.length > 0 && (
+            {expandedId === rule.id && (
               <View className={styles.expandedSection}>
                 <Text className={styles.sectionTitle}>已生成预订 ({rule.generatedBookings.length})</Text>
-                {rule.generatedBookings.map(booking => (
-                  <View key={booking.id} className={styles.bookingMini}>
-                    <View className={styles.bookingDates}>
-                      <Text className={styles.bookingDate}>
-                        {booking.checkInDate} → {booking.checkOutDate}
-                      </Text>
-                      <Text className={styles.bookingDays}>
-                        共{booking.days}晚 · ¥{booking.baseAmount}
-                      </Text>
+                {rule.generatedBookings.length === 0 ? (
+                  <EmptyState icon="📅" title="暂无生成的预订" desc="点击上方批量生成预订按钮" />
+                ) : (
+                  rule.generatedBookings.map(booking => (
+                    <View key={booking.id} className={styles.bookingMini}>
+                      {editingBookingId === booking.id ? (
+                        <View style={{ flex: 1, paddingRight: 12 }}>
+                          <View style={{ display: 'flex', alignItems: 'center', marginBottom: 8 }}>
+                            <Text style={{ fontSize: 24, color: '#999', width: 60 }}>入住</Text>
+                            <Input
+                              style={{
+                                flex: 1,
+                                fontSize: 26,
+                                padding: '8rpx 16rpx',
+                                background: '#f5f5f5',
+                                borderRadius: 8
+                              }}
+                              type="text"
+                              value={editCheckIn}
+                              onInput={(e) => setEditCheckIn(e.detail.value)}
+                              placeholder="YYYY-MM-DD"
+                            />
+                          </View>
+                          <View style={{ display: 'flex', alignItems: 'center', marginBottom: 8 }}>
+                            <Text style={{ fontSize: 24, color: '#999', width: 60 }}>离店</Text>
+                            <Input
+                              style={{
+                                flex: 1,
+                                fontSize: 26,
+                                padding: '8rpx 16rpx',
+                                background: '#f5f5f5',
+                                borderRadius: 8
+                              }}
+                              type="text"
+                              value={editCheckOut}
+                              onInput={(e) => setEditCheckOut(e.detail.value)}
+                              placeholder="YYYY-MM-DD"
+                            />
+                          </View>
+                          <View style={{ display: 'flex', alignItems: 'center', marginBottom: 8 }}>
+                            <Text style={{ fontSize: 24, color: '#999', width: 60 }}>日价</Text>
+                            <Input
+                              style={{
+                                flex: 1,
+                                fontSize: 26,
+                                padding: '8rpx 16rpx',
+                                background: '#f5f5f5',
+                                borderRadius: 8
+                              }}
+                              type="digit"
+                              value={editPrice}
+                              onInput={(e) => setEditPrice(e.detail.value)}
+                              placeholder="每日价格"
+                            />
+                            <Text style={{ fontSize: 24, color: '#999', marginLeft: 8 }}>元/晚</Text>
+                          </View>
+                          <View style={{ display: 'flex', gap: 12, marginTop: 8 }}>
+                            <View
+                              style={{
+                                flex: 1,
+                                padding: '8rpx 0',
+                                textAlign: 'center',
+                                background: '#f0f0f0',
+                                color: '#666',
+                                borderRadius: 8,
+                                fontSize: 24
+                              }}
+                              onClick={() => setEditingBookingId(null)}
+                            >
+                              取消
+                            </View>
+                            <View
+                              style={{
+                                flex: 1,
+                                padding: '8rpx 0',
+                                textAlign: 'center',
+                                background: '#FF8C42',
+                                color: '#fff',
+                                borderRadius: 8,
+                                fontSize: 24
+                              }}
+                              onClick={saveEditBooking}
+                            >
+                              保存
+                            </View>
+                          </View>
+                        </View>
+                      ) : (
+                        <>
+                          <View className={styles.bookingDates}>
+                            <Text className={styles.bookingDate}>
+                              {booking.checkInDate} → {booking.checkOutDate}
+                            </Text>
+                            <Text className={styles.bookingDays}>
+                              共{booking.days}晚 · ¥{booking.baseAmount.toFixed(2)}
+                            </Text>
+                          </View>
+                          <View className={`${styles.bookingStatus} ${styles[booking.status]}`}>
+                            {booking.statusText}
+                          </View>
+                          <View
+                            className={styles.bookingEditBtn}
+                            onClick={() => startEditBooking(booking)}
+                          >
+                            调整
+                          </View>
+                        </>
+                      )}
                     </View>
-                    <View className={`${styles.bookingStatus} ${styles[booking.status]}`}>
-                      {booking.statusText}
-                    </View>
-                    <View
-                      className={styles.bookingEditBtn}
-                      onClick={() => handleEditBooking(booking.id)}
-                    >
-                      调整
-                    </View>
-                  </View>
-                ))}
+                  ))
+                )}
               </View>
             )}
           </View>
