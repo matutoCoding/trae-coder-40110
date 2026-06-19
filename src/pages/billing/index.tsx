@@ -12,7 +12,16 @@ import type { Bill } from '@/types/billing';
 import type { Discount } from '@/types/discount';
 
 const BillingPage: React.FC = () => {
-  const { bills, discounts, discountOrder, updateDiscountOrder, updateBill } = useAppStore();
+  const {
+    bills,
+    discounts,
+    discountOrder,
+    paymentRecords,
+    updateDiscountOrder,
+    updateBill,
+    addPaymentRecord,
+    getPaymentRecordsForBill
+  } = useAppStore();
   const [activeTab, setActiveTab] = useState<'list' | 'calc'>('list');
   const [filterStatus, setFilterStatus] = useState<BillStatus | 'all'>('all');
   const [inputAmount, setInputAmount] = useState<string>('1288');
@@ -20,6 +29,8 @@ const BillingPage: React.FC = () => {
   const [payModalVisible, setPayModalVisible] = useState(false);
   const [payingBill, setPayingBill] = useState<Bill | null>(null);
   const [payAmount, setPayAmount] = useState('');
+  const [payMethod, setPayMethod] = useState<'wechat' | 'alipay' | 'cash' | 'card' | 'transfer' | 'other'>('wechat');
+  const [expandedBillId, setExpandedBillId] = useState<string | null>(null);
 
   const enabledDiscounts = useMemo(() =>
     discounts.filter(d => d.isEnabled),
@@ -87,6 +98,28 @@ const BillingPage: React.FC = () => {
     const newPaidAmount = Number((payingBill.paidAmount + amount).toFixed(2));
     const isFullyPaid = Math.abs(newPaidAmount - payingBill.finalAmount) < 0.01;
 
+    const methodTextMap: Record<string, string> = {
+      wechat: '微信支付',
+      alipay: '支付宝',
+      cash: '现金',
+      card: '银行卡',
+      transfer: '转账',
+      other: '其他'
+    };
+
+    const record = {
+      id: `pay_${Date.now()}`,
+      billId: payingBill.id,
+      billNo: payingBill.billNo,
+      amount: Number(amount.toFixed(2)),
+      method: payMethod,
+      methodText: methodTextMap[payMethod] || '其他',
+      operator: '管理员',
+      createdAt: formatDate(new Date(), 'YYYY-MM-DD HH:mm:ss')
+    };
+
+    addPaymentRecord(record);
+
     updateBill(payingBill.id, {
       paidAmount: newPaidAmount,
       status: isFullyPaid ? 'paid' : 'partial',
@@ -94,7 +127,7 @@ const BillingPage: React.FC = () => {
       paidAt: isFullyPaid ? formatDate(new Date(), 'YYYY-MM-DD HH:mm:ss') : payingBill.paidAt
     });
 
-    console.log('[Billing] 收款成功:', { billId: payingBill.id, amount, newPaidAmount, isFullyPaid });
+    console.log('[Billing] 收款成功:', { billId: payingBill.id, amount, method: payMethod, newPaidAmount, isFullyPaid });
     Taro.showToast({ title: isFullyPaid ? '已全额收款' : '收款成功', icon: 'success' });
     setPayModalVisible(false);
     setPayingBill(null);
@@ -156,6 +189,8 @@ const BillingPage: React.FC = () => {
             filteredBills.map(bill => {
               const remaining = bill.finalAmount - bill.paidAmount;
               const canPay = bill.status === 'unpaid' || bill.status === 'partial';
+              const billPayments = getPaymentRecordsForBill(bill.id);
+              const isExpanded = expandedBillId === bill.id;
               return (
                 <View key={bill.id} className={styles.billCard}>
                   <View className={styles.billHeader}>
@@ -250,6 +285,30 @@ const BillingPage: React.FC = () => {
                       onClick={() => openPayModal(bill)}
                     >
                       {bill.status === 'partial' ? `继续收款（剩余¥${remaining.toFixed(2)}）` : '立即收款'}
+                    </View>
+                  )}
+
+                  {billPayments.length > 0 && (
+                    <View
+                      className={styles.payRecordToggle}
+                      onClick={() => setExpandedBillId(isExpanded ? null : bill.id)}
+                    >
+                      <Text>📝 收款记录（{billPayments.length}笔）</Text>
+                      <Text>{isExpanded ? '收起 ↑' : '展开 ↓'}</Text>
+                    </View>
+                  )}
+
+                  {isExpanded && billPayments.length > 0 && (
+                    <View className={styles.payRecordList}>
+                      {billPayments.map((record, idx) => (
+                      <View key={record.id} className={styles.payRecordItem}>
+                        <View className={styles.payRecordLeft}>
+                          <Text className={styles.payRecordMethod}>{record.methodText}</Text>
+                          <Text className={styles.payRecordTime}>{record.createdAt}</Text>
+                        </View>
+                        <Text className={styles.payRecordAmount}>+¥{record.amount.toFixed(2)}</Text>
+                      </View>
+                    ))}
                     </View>
                   )}
                 </View>
@@ -443,6 +502,29 @@ const BillingPage: React.FC = () => {
                 >
                   ¥1000
                 </View>
+              </View>
+            </View>
+
+            <View className={styles.payMethodWrap}>
+              <Text className={styles.payInputLabel}>收款方式</Text>
+              <View className={styles.payMethodList}>
+                {[
+                  { key: 'wechat', label: '微信', icon: '💚' },
+                  { key: 'alipay', label: '支付宝', icon: '💙' },
+                  { key: 'cash', label: '现金', icon: '💵' },
+                  { key: 'card', label: '银行卡', icon: '💳' },
+                  { key: 'transfer', label: '转账', icon: '🏦' },
+                  { key: 'other', label: '其他', icon: '📝' }
+                ].map(m => (
+                  <View
+                    key={m.key}
+                    className={`${styles.payMethodItem} ${payMethod === m.key ? styles.payMethodActive : ''}`}
+                    onClick={() => setPayMethod(m.key as any)}
+                  >
+                    <Text className={styles.payMethodIcon}>{m.icon}</Text>
+                    <Text className={styles.payMethodLabel}>{m.label}</Text>
+                  </View>
+                ))}
               </View>
             </View>
 

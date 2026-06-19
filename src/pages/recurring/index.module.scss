@@ -324,6 +324,10 @@
     background: rgba(76, 175, 80, 0.08);
     border: 1rpx solid rgba(76, 175, 80, 0.2);
   }
+  &.preview-locked {
+    background: rgba(255, 152, 0, 0.08);
+    border: 1rpx solid rgba(255, 152, 0, 0.2);
+  }
   &.preview-conflict {
     background: rgba(244, 67, 54, 0.08);
     border: 1rpx solid rgba(244, 67, 54, 0.2);

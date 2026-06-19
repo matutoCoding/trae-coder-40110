@@ -3,9 +3,12 @@ import Taro from '@tarojs/taro';
 import type { Discount } from '@/types/discount';
 import type { Booking, RecurrenceRule } from '@/types/booking';
 import type { Bill } from '@/types/billing';
+import type { RoomLock } from '@/types/roomLock';
+import type { PaymentRecord } from '@/types/payment';
 import { mockDiscounts } from '@/data/discounts';
 import { mockBookings, mockRecurrenceRules } from '@/data/bookings';
 import { mockBills } from '@/data/bills';
+import { mockRoomLocks } from '@/data/roomLocks';
 
 interface AppState {
   discounts: Discount[];
@@ -13,6 +16,8 @@ interface AppState {
   bookings: Booking[];
   recurrenceRules: RecurrenceRule[];
   bills: Bill[];
+  roomLocks: RoomLock[];
+  paymentRecords: PaymentRecord[];
 }
 
 interface AppContextType extends AppState {
@@ -26,9 +31,16 @@ interface AppContextType extends AppState {
   hasBillForBooking: (bookingId: string) => boolean;
   getBillForBooking: (bookingId: string) => Bill | undefined;
   updateRecurrenceRule: (id: string, updates: Partial<RecurrenceRule>) => void;
+  addRoomLock: (lock: RoomLock) => void;
+  removeRoomLock: (id: string) => void;
+  getRoomLocksForRoom: (roomId: string) => RoomLock[];
+  getRoomLocksForDate: (date: string) => RoomLock[];
+  isRoomLocked: (roomId: string, date: string) => RoomLock | null;
+  addPaymentRecord: (record: PaymentRecord) => void;
+  getPaymentRecordsForBill: (billId: string) => PaymentRecord[];
 }
 
-const STORAGE_KEY = 'pet_hotel_app_state';
+const STORAGE_KEY = 'pet_hotel_app_state_v2';
 
 const defaultOrder = mockDiscounts.filter(d => d.isEnabled).map(d => d.id);
 
@@ -37,7 +49,9 @@ const initialState: AppState = {
   discountOrder: defaultOrder,
   bookings: mockBookings,
   recurrenceRules: mockRecurrenceRules,
-  bills: mockBills
+  bills: mockBills,
+  roomLocks: mockRoomLocks,
+  paymentRecords: []
 };
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -48,7 +62,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       const stored = Taro.getStorageSync(STORAGE_KEY);
       if (stored) {
         console.log('[AppContext] 从本地存储加载状态');
-        return JSON.parse(stored);
+        const parsed = JSON.parse(stored);
+        return { ...initialState, ...parsed };
       }
     } catch (e) {
       console.error('[AppContext] 加载本地存储失败:', e);
@@ -156,6 +171,47 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     }));
   };
 
+  const addRoomLock = (lock: RoomLock) => {
+    setState(prev => ({
+      ...prev,
+      roomLocks: [lock, ...prev.roomLocks]
+    }));
+  };
+
+  const removeRoomLock = (id: string) => {
+    setState(prev => ({
+      ...prev,
+      roomLocks: prev.roomLocks.filter(l => l.id !== id)
+    }));
+  };
+
+  const getRoomLocksForRoom = (roomId: string): RoomLock[] => {
+    return state.roomLocks.filter(l => l.roomId === roomId);
+  };
+
+  const getRoomLocksForDate = (date: string): RoomLock[] => {
+    return state.roomLocks.filter(l =>
+      date >= l.startDate && date < l.endDate
+    );
+  };
+
+  const isRoomLocked = (roomId: string, date: string): RoomLock | null => {
+    return state.roomLocks.find(l =>
+      l.roomId === roomId && date >= l.startDate && date < l.endDate
+    ) || null;
+  };
+
+  const addPaymentRecord = (record: PaymentRecord) => {
+    setState(prev => ({
+      ...prev,
+      paymentRecords: [record, ...prev.paymentRecords]
+    }));
+  };
+
+  const getPaymentRecordsForBill = (billId: string): PaymentRecord[] => {
+    return state.paymentRecords.filter(r => r.billId === billId);
+  };
+
   return (
     <AppContext.Provider
       value={{
@@ -169,7 +225,14 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         updateBill,
         hasBillForBooking,
         getBillForBooking,
-        updateRecurrenceRule
+        updateRecurrenceRule,
+        addRoomLock,
+        removeRoomLock,
+        getRoomLocksForRoom,
+        getRoomLocksForDate,
+        isRoomLocked,
+        addPaymentRecord,
+        getPaymentRecordsForBill
       }}
     >
       {children}

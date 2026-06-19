@@ -93,3 +93,9 @@ export const isSameDay = (d1: Date, d2: Date): boolean => {
 export const isToday = (date: Date): boolean => {
   return isSameDay(date, new Date());
 };
+
+export const addDays = (date: Date, days: number): Date => {
+  const d = new Date(date);
+  d.setDate(d.getDate() + days);
+  return d;
+};

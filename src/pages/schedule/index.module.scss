@@ -387,3 +387,391 @@
 .modalEmpty {
   padding: $spacing-xl $spacing-lg;
 }
+
+.modalActionBtn {
+  margin: $spacing-md $spacing-lg $spacing-lg;
+  padding: $spacing-sm;
+  background: $color-primary-bg;
+  color: $color-primary;
+  text-align: center;
+  border-radius: $radius-button;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-medium;
+}
+
+.modalLockItem {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: $spacing-sm 0;
+  border-bottom: 1rpx solid $color-divider;
+
+  &:last-child {
+    border-bottom: none;
+  }
+}
+
+.modalLockType {
+  font-size: $font-size-sm;
+  font-weight: $font-weight-medium;
+  color: $color-text-primary;
+}
+
+.modalLockDate {
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  margin-top: 4rpx;
+}
+
+.modalLockRemove {
+  font-size: $font-size-xs;
+  color: $color-error;
+}
+
+.lockForm {
+  padding: $spacing-md $spacing-lg;
+}
+
+.lockFormRoom {
+  font-size: $font-size-sm;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+  margin-bottom: $spacing-md;
+  display: block;
+}
+
+.formItem {
+  margin-bottom: $spacing-md;
+}
+
+.formLabel {
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+  margin-bottom: $spacing-sm;
+  display: block;
+}
+
+.formInput {
+  width: 100%;
+  height: 80rpx;
+  padding: 0 $spacing-md;
+  background: $color-bg-page;
+  border-radius: $radius-md;
+  font-size: $font-size-sm;
+  color: $color-text-primary;
+}
+
+.lockTypeGrid {
+  display: flex;
+  gap: $spacing-sm;
+}
+
+.lockTypeItem {
+  flex: 1;
+  padding: $spacing-sm;
+  background: $color-bg-page;
+  border-radius: $radius-md;
+  text-align: center;
+  border: 2rpx solid transparent;
+  transition: all $transition-base;
+}
+
+.lockTypeActive {
+  background: $color-primary-bg;
+  border-color: $color-primary;
+}
+
+.lockTypeIcon {
+  font-size: 40rpx;
+  display: block;
+  margin-bottom: 4rpx;
+}
+
+.lockTypeLabel {
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+}
+
+.lockFormFooter {
+  display: flex;
+  gap: $spacing-sm;
+  padding: $spacing-md $spacing-lg;
+  border-top: 1rpx solid $color-divider;
+}
+
+.lockCancelBtn {
+  flex: 1;
+  padding: $spacing-sm;
+  text-align: center;
+  background: $color-bg-hover;
+  color: $color-text-secondary;
+  border-radius: $radius-button;
+  font-size: $font-size-sm;
+}
+
+.lockConfirmBtn {
+  flex: 2;
+  padding: $spacing-sm;
+  text-align: center;
+  background: linear-gradient(135deg, $color-primary 0%, $color-primary-light 100%);
+  color: $color-text-white;
+  border-radius: $radius-button;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-medium;
+}
+
+.rateSection {
+  padding: 0 $spacing-lg $spacing-md;
+}
+
+.rateDaysToggle {
+  display: flex;
+  background: $color-bg-page;
+  border-radius: $radius-md;
+  padding: 4rpx;
+  margin-bottom: $spacing-md;
+}
+
+.rateDaysItem {
+  flex: 1;
+  padding: $spacing-sm;
+  text-align: center;
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+  border-radius: $radius-sm;
+  transition: all $transition-base;
+}
+
+.rateDaysItem.active {
+  background: $color-white;
+  color: $color-primary;
+  font-weight: $font-weight-medium;
+  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.05);
+}
+
+.rateSummary {
+  display: flex;
+  background: $color-white;
+  border-radius: $radius-lg;
+  padding: $spacing-md 0;
+  box-shadow: $shadow-sm;
+}
+
+.rateSummaryItem {
+  flex: 1;
+  text-align: center;
+  border-right: 1rpx solid $color-divider;
+
+  &:last-child {
+    border-right: none;
+  }
+}
+
+.rateSummaryValue {
+  display: block;
+  font-size: 40rpx;
+  font-weight: $font-weight-bold;
+  color: $color-primary;
+  line-height: 1.2;
+}
+
+.rateSummaryLabel {
+  display: block;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  margin-top: 4rpx;
+}
+
+.rateList {
+  padding: 0 $spacing-lg;
+}
+
+.rateItem {
+  display: flex;
+  align-items: center;
+  background: $color-white;
+  padding: $spacing-md;
+  border-radius: $radius-lg;
+  margin-top: $spacing-sm;
+  box-shadow: $shadow-sm;
+}
+
+.rateDate {
+  width: 90rpx;
+}
+
+.rateDateText {
+  display: block;
+  font-size: $font-size-base;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+}
+
+.rateWeekday {
+  display: block;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  margin-top: 4rpx;
+}
+
+.rateBarWrap {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+  padding: 0 $spacing-sm;
+}
+
+.rateBar {
+  flex: 1;
+  height: 16rpx;
+  background: $color-bg-page;
+  border-radius: 8rpx;
+  overflow: hidden;
+}
+
+.rateBarOccupied {
+  height: 100%;
+  background: linear-gradient(90deg, $color-primary 0%, $color-primary-light 100%);
+  border-radius: 8rpx;
+  transition: width $transition-base;
+}
+
+.ratePercent {
+  width: 80rpx;
+  text-align: right;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-medium;
+  color: $color-text-primary;
+}
+
+.rateIncome {
+  width: 120rpx;
+  text-align: right;
+}
+
+.rateIncomeText {
+  font-size: $font-size-sm;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+}
+
+.rateArrow {
+  width: 40rpx;
+  text-align: center;
+}
+
+.rateArrowText {
+  font-size: 20rpx;
+  color: $color-text-tertiary;
+}
+
+.rateStatRow {
+  display: flex;
+  justify-content: center;
+  gap: $spacing-lg;
+  padding: $spacing-sm 0;
+  margin-top: 4rpx;
+}
+
+.rateStat {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+}
+
+.rateStatDot {
+  width: 16rpx;
+  height: 16rpx;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.rateStatText {
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+}
+
+.rateDetail {
+  background: $color-white;
+  border-radius: $radius-lg;
+  margin-top: $spacing-sm;
+  overflow: hidden;
+  box-shadow: $shadow-sm;
+}
+
+.rateDetailItem {
+  display: flex;
+  align-items: center;
+  padding: $spacing-sm $spacing-md;
+  border-bottom: 1rpx solid $color-divider;
+  border-left: 6rpx solid #E0E0E0;
+
+  &:last-child {
+    border-bottom: none;
+  }
+
+  &.occupied {
+    border-left-color: $color-success;
+  }
+
+  &.locked {
+    border-left-color: $color-warning;
+    background: rgba(255, 152, 0, 0.05);
+  }
+
+  &.available {
+    border-left-color: $color-divider;
+  }
+}
+
+.rateDetailRoom {
+  width: 140rpx;
+}
+
+.rateDetailRoomName {
+  display: block;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-medium;
+  color: $color-text-primary;
+}
+
+.rateDetailRoomNo {
+  display: block;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  margin-top: 2rpx;
+}
+
+.rateDetailStatus {
+  flex: 1;
+}
+
+.rateDetailStatusText {
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+}
+
+.rateDetailBooking {
+  // 
+}
+
+.rateDetailPet {
+  display: block;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-medium;
+  color: $color-text-primary;
+}
+
+.rateDetailDates {
+  display: block;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  margin-top: 2rpx;
+}
+
+.rateDetailPrice {
+  font-size: $font-size-sm;
+  font-weight: $font-weight-semibold;
+  color: $color-primary;
+}

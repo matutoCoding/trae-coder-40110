@@ -15,17 +15,20 @@ interface RuleWithBookings extends RecurrenceRule {
 interface PreviewItem {
   checkIn: string;
   checkOut: string;
-  status: 'new' | 'conflict' | 'exists';
+  status: 'new' | 'conflict' | 'exists' | 'locked';
   reason?: string;
+  lockTypeText?: string;
 }
 
 const RecurringPage: React.FC = () => {
   const {
     bookings,
     recurrenceRules,
+    roomLocks,
     addBookings,
     updateBooking,
-    updateRecurrenceRule
+    updateRecurrenceRule,
+    isRoomLocked
   } = useAppStore();
 
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -91,27 +94,17 @@ const RecurringPage: React.FC = () => {
 
       if (existingRuleDates.has(d.checkIn)) {
         items.push({ ...d, status: 'exists', reason: '本规则已生成' });
-      } else if (roomConflictMap.has(d.checkIn)) {
-        const conflict = roomConflictMap.get(d.checkIn)!;
-        items.push({ ...d, status: 'conflict', reason: `与${conflict.pet?.name || '其他'}预订冲突` });
       } else {
-        items.push({ ...d, status: 'new' });
+        const lock = isRoomLocked(rule.roomId, d.checkIn);
+        if (lock) {
+          items.push({ ...d, status: 'locked', reason: `${lock.typeText}：${lock.reason || '无'}`, lockTypeText: lock.typeText });
+        } else if (roomConflictMap.has(d.checkIn)) {
+          const conflict = roomConflictMap.get(d.checkIn)!;
+          items.push({ ...d, status: 'conflict', reason: `与${conflict.pet?.name || '其他'}预订冲突` });
+        } else {
+          items.push({ ...d, status: 'new' });
+        }
       }
-    }
-
-    const newCount = items.filter(i => i.status === 'new').length;
-    if (newCount === 0) {
-      const conflictCount = items.filter(i => i.status === 'conflict').length;
-      const existCount = items.filter(i => i.status === 'exists').length;
-      let msg = '未来4周的预订已全部生成';
-      if (conflictCount > 0) msg += `，${conflictCount}条因房间冲突跳过`;
-      if (existCount > 0) msg += `，${existCount}条已存在`;
-      Taro.showModal({
-        title: '无需生成',
-        content: msg + '，没有可新增的日期。',
-        showCancel: false
-      });
-      return;
     }
 
     setPreviewRule(rule);
@@ -421,6 +414,12 @@ const RecurringPage: React.FC = () => {
                 <Text className={styles.previewStatLabel}>可生成</Text>
               </View>
               <View className={styles.previewStatItem}>
+                <Text className={styles.previewStatValue} style={{ color: '#FF9800' }}>
+                  {previewItems.filter(i => i.status === 'locked').length}
+                </Text>
+                <Text className={styles.previewStatLabel}>已锁房</Text>
+              </View>
+              <View className={styles.previewStatItem}>
                 <Text className={styles.previewStatValue} style={{ color: '#f44336' }}>
                   {previewItems.filter(i => i.status === 'conflict').length}
                 </Text>
@@ -455,6 +454,12 @@ const RecurringPage: React.FC = () => {
                         </Text>
                       </>
                     )}
+                    {item.status === 'locked' && (
+                      <>
+                        <Text className={styles.previewItemTitle}>🔒 {item.lockTypeText || '锁房'}</Text>
+                        <Text className={styles.previewItemDesc}>{item.reason}</Text>
+                      </>
+                    )}
                     {item.status === 'conflict' && (
                       <>
                         <Text className={styles.previewItemTitle}>⚠️ 房间冲突</Text>
@@ -473,18 +478,30 @@ const RecurringPage: React.FC = () => {
             </ScrollView>
 
             <View className={styles.previewFooter}>
-              <View
-                className={styles.previewCancelBtn}
-                onClick={() => setPreviewVisible(false)}
-              >
-                取消
-              </View>
-              <View
-                className={styles.previewConfirmBtn}
-                onClick={doGenerateFromPreview}
-              >
-                确认生成 {previewItems.filter(i => i.status === 'new').length} 条
-              </View>
+              {previewItems.filter(i => i.status === 'new').length === 0 ? (
+                <View
+                  className={styles.previewConfirmBtn}
+                  style={{ flex: 1, background: '#ddd', color: '#666' }}
+                  onClick={() => setPreviewVisible(false)}
+                >
+                  知道了
+                </View>
+              ) : (
+                <>
+                  <View
+                    className={styles.previewCancelBtn}
+                    onClick={() => setPreviewVisible(false)}
+                  >
+                    取消
+                  </View>
+                  <View
+                    className={styles.previewConfirmBtn}
+                    onClick={doGenerateFromPreview}
+                  >
+                    确认生成 {previewItems.filter(i => i.status === 'new').length} 条
+                  </View>
+                </>
+              )}
             </View>
           </View>
         </View>

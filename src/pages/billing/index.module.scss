@@ -240,6 +240,96 @@
   font-weight: $font-weight-medium;
 }
 
+.payMethodWrap {
+  padding: $spacing-md $spacing-lg;
+  border-top: 16rpx solid $color-bg-page;
+}
+
+.payMethodList {
+  display: flex;
+  gap: $spacing-sm;
+  flex-wrap: wrap;
+  margin-top: $spacing-sm;
+}
+
+.payMethodItem {
+  flex: 1;
+  min-width: 30%;
+  padding: $spacing-sm;
+  background: $color-bg-page;
+  border-radius: $radius-md;
+  text-align: center;
+  border: 2rpx solid transparent;
+  transition: all $transition-base;
+}
+
+.payMethodActive {
+  background: $color-primary-bg;
+  border-color: $color-primary;
+}
+
+.payMethodIcon {
+  font-size: 40rpx;
+  display: block;
+  margin-bottom: 4rpx;
+}
+
+.payMethodLabel {
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+}
+
+.payRecordToggle {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: $spacing-md;
+  padding-top: $spacing-sm;
+  border-top: 1rpx solid $color-divider;
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+}
+
+.payRecordList {
+  margin-top: $spacing-sm;
+  max-height: 300rpx;
+  overflow-y: auto;
+}
+
+.payRecordItem {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: $spacing-sm 0;
+  border-bottom: 1rpx solid $color-divider;
+
+  &:last-child {
+    border-bottom: none;
+  }
+}
+
+.payRecordLeft {
+  flex: 1;
+}
+
+.payRecordMethod {
+  font-size: $font-size-sm;
+  color: $color-text-primary;
+  font-weight: $font-weight-medium;
+}
+
+.payRecordTime {
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  margin-top: 4rpx;
+}
+
+.payRecordAmount {
+  font-size: $font-size-md;
+  font-weight: $font-weight-bold;
+  color: $color-success;
+}
+
 .cardTitle {
   font-size: $font-size-md;
   font-weight: $font-weight-semibold;
