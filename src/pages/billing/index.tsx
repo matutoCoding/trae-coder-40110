@@ -160,17 +160,31 @@ const BillingPage: React.FC = () => {
 
                 <View className={styles.billAmount}>
                   <View className={styles.amountDetail}>
-                    <Text>原价：¥{bill.originalAmount.toFixed(2)}</Text>
-                    {'\n'}
-                    <Text>优惠：-¥{bill.discountAmount.toFixed(2)}</Text>
+                    <View className={styles.amountRow}>
+                      <Text className={styles.amountLabel}>原价</Text>
+                      <Text className={styles.amountValue}>¥{bill.originalAmount.toFixed(2)}</Text>
+                    </View>
+                    <View className={styles.amountRow}>
+                      <Text className={styles.amountLabel}>优惠合计</Text>
+                      <Text className={styles.amountValue} style={{ color: '#4CAF50' }}>-¥{bill.discountAmount.toFixed(2)}</Text>
+                    </View>
                     {bill.paidAmount > 0 && (
-                      <>
-                        {'\n'}
-                        <Text>已付：¥{bill.paidAmount.toFixed(2)}</Text>
-                      </>
+                      <View className={styles.amountRow}>
+                        <Text className={styles.amountLabel}>已付</Text>
+                        <Text className={styles.amountValue}>¥{bill.paidAmount.toFixed(2)}</Text>
+                      </View>
                     )}
+                    {bill.hadNegativeProtection && (
+                      <View className={styles.amountRow}>
+                        <Text className={styles.amountLabel} style={{ color: '#FF9800' }}>负值兜底</Text>
+                        <Text className={styles.amountValue} style={{ color: '#FF9800' }}>已启用</Text>
+                      </View>
+                    )}
+                    <View className={styles.amountRow} style={{ marginTop: 8, paddingTop: 8, borderTop: '1rpx solid #eee' }}>
+                      <Text className={styles.amountLabel} style={{ fontWeight: 600 }}>应付金额</Text>
+                      <Text className={styles.amountFinal}>¥{bill.finalAmount.toFixed(2)}</Text>
+                    </View>
                   </View>
-                  <Text className={styles.amountFinal}>¥{bill.finalAmount.toFixed(2)}</Text>
                 </View>
               </View>
             ))

@@ -5,12 +5,22 @@ import styles from './index.module.scss';
 import { useAppStore } from '@/store/AppContext';
 import { generateBillFromBooking } from '@/utils/billing';
 import DiscountTag from '@/components/DiscountTag';
+import type { Bill } from '@/types/billing';
 
 const BookingDetailPage: React.FC = () => {
   const router = useRouter();
   const bookingId = router.params.id || 'bk001';
 
-  const { bookings, discounts, discountOrder, addBill, hasBillForBooking } = useAppStore();
+  const {
+    bookings,
+    discounts,
+    discountOrder,
+    addBill,
+    updateBill,
+    hasBillForBooking,
+    getBillForBooking,
+    updateBooking
+  } = useAppStore();
 
   const booking = useMemo(
     () => bookings.find(b => b.id === bookingId) || bookings[0],
@@ -27,22 +37,44 @@ const BookingDetailPage: React.FC = () => {
     [hasBillForBooking, bookingId]
   );
 
+  const existingBill = useMemo(
+    () => getBillForBooking(bookingId),
+    [getBillForBooking, bookingId]
+  );
+
   const handleCheckIn = () => {
-    Taro.showToast({ title: '已办理入住', icon: 'success' });
-    console.log('[BookingDetail] 办理入住:', bookingId);
+    if (!booking) return;
+
+    Taro.showModal({
+      title: '办理入住',
+      content: `确认为「${booking.pet.name}」办理入住？`,
+      success: (res) => {
+        if (res.confirm) {
+          updateBooking(booking.id, {
+            status: 'checked_in',
+            statusText: '已入住'
+          });
+          Taro.showToast({ title: '办理入住成功', icon: 'success' });
+          console.log('[BookingDetail] 办理入住:', bookingId);
+        }
+      }
+    });
   };
 
   const handleGenerateBill = () => {
     if (!booking || !bill) return;
 
-    if (alreadyHasBill) {
+    if (alreadyHasBill && existingBill) {
       Taro.showModal({
         title: '账单已存在',
-        content: '该预订已生成过账单，是否重新生成？（会覆盖原有账单）',
-        confirmText: '重新生成',
+        content: `该预订已有账单（${existingBill.billNo}），是否更新原账单金额？\n\n更新后：\n原价 ¥${bill.originalAmount.toFixed(2)}\n优惠 -¥${bill.discountAmount.toFixed(2)}\n应付 ¥${bill.finalAmount.toFixed(2)}`,
+        confirmText: '更新账单',
+        cancelText: '去账单页',
         success: (res) => {
           if (res.confirm) {
-            doGenerateBill();
+            doUpdateBill(existingBill);
+          } else if (res.cancel) {
+            Taro.switchTab({ url: '/pages/billing/index' });
           }
         }
       });
@@ -55,7 +87,7 @@ const BookingDetailPage: React.FC = () => {
   const doGenerateBill = () => {
     if (!booking || !bill) return;
 
-    const finalBill = {
+    const finalBill: Bill = {
       ...bill,
       id: `bill_${booking.id}_${Date.now()}`,
       billNo: `BL${Date.now()}`,
@@ -66,7 +98,7 @@ const BookingDetailPage: React.FC = () => {
     };
 
     addBill(finalBill);
-    console.log('[BookingDetail] 账单已生成并加入列表:', finalBill.billNo);
+    console.log('[BookingDetail] 新账单已生成:', finalBill.billNo);
 
     Taro.showModal({
       title: '账单生成成功',
@@ -81,9 +113,54 @@ const BookingDetailPage: React.FC = () => {
     });
   };
 
+  const doUpdateBill = (existingBill: Bill) => {
+    if (!booking || !bill) return;
+
+    updateBill(existingBill.id, {
+      items: bill.items,
+      originalAmount: bill.originalAmount,
+      discountAmount: bill.discountAmount,
+      finalAmount: bill.finalAmount,
+      discountApplications: bill.discountApplications,
+      hadNegativeProtection: bill.hadNegativeProtection,
+      issueDate: bill.issueDate,
+      createdAt: bill.createdAt
+    });
+
+    console.log('[BookingDetail] 账单已更新:', existingBill.billNo);
+
+    Taro.showModal({
+      title: '账单更新成功',
+      content: `账单号：${existingBill.billNo}\n\n更新后：\n原价 ¥${bill.originalAmount.toFixed(2)}\n优惠 -¥${bill.discountAmount.toFixed(2)}\n应付 ¥${bill.finalAmount.toFixed(2)}\n\n可在「账单」页面查看详情`,
+      confirmText: '去查看',
+      cancelText: '知道了',
+      success: (res) => {
+        if (res.confirm) {
+          Taro.switchTab({ url: '/pages/billing/index' });
+        }
+      }
+    });
+  };
+
   const handleEdit = () => {
     Taro.showToast({ title: '编辑功能开发中', icon: 'none' });
     console.log('[BookingDetail] 编辑预订:', bookingId);
+  };
+
+  const getPrimaryButtonText = () => {
+    if (!booking) return '';
+    if (booking.status === 'confirmed') return '办理入住';
+    if (booking.status === 'checked_in') return alreadyHasBill ? '更新账单' : '生成账单';
+    return alreadyHasBill ? '更新账单' : '生成账单';
+  };
+
+  const handlePrimaryButton = () => {
+    if (!booking) return;
+    if (booking.status === 'confirmed') {
+      handleCheckIn();
+    } else {
+      handleGenerateBill();
+    }
   };
 
   if (!booking) {
@@ -153,8 +230,8 @@ const BookingDetailPage: React.FC = () => {
           <View className={styles.card}>
             <View style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <Text className={styles.sectionTitle}>💰 费用明细</Text>
-              {alreadyHasBill && (
-                <Text style={{ fontSize: 22, color: '#4CAF50' }}>✓ 已生成账单</Text>
+              {alreadyHasBill && existingBill && (
+                <Text style={{ fontSize: 22, color: '#4CAF50' }}>✓ 已有账单 {existingBill.billNo}</Text>
               )}
             </View>
             <View className={styles.priceRow}>
@@ -216,8 +293,8 @@ const BookingDetailPage: React.FC = () => {
         <View className={`${styles.btn} ${styles.secondary}`} onClick={handleEdit}>
           编辑预订
         </View>
-        <View className={`${styles.btn} ${styles.primary}`} onClick={booking.status === 'confirmed' ? handleCheckIn : handleGenerateBill}>
-          {booking.status === 'confirmed' ? '办理入住' : alreadyHasBill ? '重新生成账单' : '生成账单'}
+        <View className={`${styles.btn} ${styles.primary}`} onClick={handlePrimaryButton}>
+          {getPrimaryButtonText()}
         </View>
       </View>
     </View>

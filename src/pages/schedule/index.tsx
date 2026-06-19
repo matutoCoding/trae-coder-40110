@@ -36,29 +36,27 @@ const SchedulePage: React.FC = () => {
   };
 
   const statusCounts = useMemo(() => {
-    const today = formatDate(new Date(), 'YYYY-MM-DD');
     const counts = { all: mockRooms.length, available: 0, occupied: 0, cleaning: 0 };
     mockRooms.forEach(room => {
-      const status = getRoomStatusByDate(room.id, today);
+      const status = getRoomStatusByDate(room.id, selectedDate);
       if (status === 'available') counts.available++;
       if (status === 'occupied') counts.occupied++;
       if (status === 'cleaning') counts.cleaning++;
     });
     return counts;
-  }, [bookings]);
+  }, [bookings, selectedDate]);
 
   const filteredRooms = useMemo(() => {
     if (filter === 'all') return mockRooms;
-    const today = formatDate(new Date(), 'YYYY-MM-DD');
-    return mockRooms.filter(r => getRoomStatusByDate(r.id, today) === filter);
-  }, [filter, bookings]);
+    return mockRooms.filter(r => getRoomStatusByDate(r.id, selectedDate) === filter);
+  }, [filter, bookings, selectedDate]);
 
   const get7DaySchedule = (roomId: string) => {
-    const today = new Date();
+    const baseDate = new Date(selectedDate);
     const schedule: { date: string; status: RoomStatus }[] = [];
 
     for (let i = 0; i < 7; i++) {
-      const d = new Date(today);
+      const d = new Date(baseDate);
       d.setDate(d.getDate() + i);
       const dateStr = formatDate(d, 'YYYY-MM-DD');
       const status = getRoomStatusByDate(roomId, dateStr);
@@ -118,6 +116,18 @@ const SchedulePage: React.FC = () => {
         </>
       )}
 
+      {viewType === 'list' && (
+        <View className={styles.selectedDate}>
+          查看日期：<Text className={styles.selectedDateHighlight}>{selectedDate}</Text>
+          <Text
+            className={styles.todayBtn}
+            onClick={() => setSelectedDate(formatDate(new Date(), 'YYYY-MM-DD'))}
+          >
+            回到今天
+          </Text>
+        </View>
+      )}
+
       <ScrollView scrollY style={{ maxHeight: 'calc(100vh - 600rpx)' }}>
         {filteredRooms.length === 0 ? (
           <EmptyState icon="🏠" title="暂无符合条件的房间" desc="换个筛选条件试试吧" />
@@ -126,7 +136,7 @@ const SchedulePage: React.FC = () => {
             {filteredRooms.map(room => (
               <RoomCard key={room.id} room={{
                 ...room,
-                status: getRoomStatusByDate(room.id, formatDate(new Date(), 'YYYY-MM-DD'))
+                status: getRoomStatusByDate(room.id, selectedDate)
               }} />
             ))}
           </View>
@@ -134,7 +144,7 @@ const SchedulePage: React.FC = () => {
           <View className={styles.roomList}>
             {filteredRooms.map(room => {
               const schedule = get7DaySchedule(room.id);
-              const todayStatus = getRoomStatusByDate(room.id, formatDate(new Date(), 'YYYY-MM-DD'));
+              const currentStatus = getRoomStatusByDate(room.id, selectedDate);
               return (
                 <View
                   key={room.id}
@@ -145,15 +155,15 @@ const SchedulePage: React.FC = () => {
                     <Text className={styles.roomName}>{room.name}</Text>
                     <Text className={styles.roomNo}>{room.roomNumber}</Text>
                     <Text className={styles.roomPrice}>¥{room.pricePerDay}/晚</Text>
-                    <View className={`${styles.roomStatusBadge} ${styles[todayStatus]}`}>
-                      {getRoomStatusText(todayStatus)}
+                    <View className={`${styles.roomStatusBadge} ${styles[currentStatus]}`}>
+                      {getRoomStatusText(currentStatus)}
                     </View>
                   </View>
                   <View className={styles.scheduleBar}>
                     {schedule.map((s, idx) => (
                       <View
                         key={idx}
-                        className={`${styles.scheduleCell} ${styles[s.status]} ${s.date === selectedDate ? styles.today : ''}`}
+                        className={`${styles.scheduleCell} ${styles[s.status]} ${s.date === selectedDate ? styles.selected : ''}`}
                       />
                     ))}
                   </View>

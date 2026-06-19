@@ -74,8 +74,8 @@ export const mockBills: Bill[] = [
       }
     ],
     originalAmount: 1188,
-    discountAmount: 209.4,
-    finalAmount: 978.6,
+    discountAmount: 263.2,
+    finalAmount: 924.8,
     paidAmount: 0,
     status: 'unpaid',
     statusText: '待支付',
@@ -94,14 +94,6 @@ export const mockBills: Bill[] = [
         discountType: 'coupon',
         originalAmount: 1088,
         discountAmount: 163.2,
-        finalAmount: 924.8
-      },
-      {
-        discountId: 'd004',
-        discountName: '满1000减150',
-        discountType: 'full_reduction',
-        originalAmount: 924.8,
-        discountAmount: 0,
         finalAmount: 924.8
       }
     ],
@@ -149,8 +141,8 @@ export const mockBills: Bill[] = [
       }
     ],
     originalAmount: 9526,
-    discountAmount: 1473.9,
-    finalAmount: 8052.1,
+    discountAmount: 2233.8,
+    finalAmount: 7292.2,
     paidAmount: 5000,
     status: 'partial',
     statusText: '部分支付',
@@ -160,30 +152,31 @@ export const mockBills: Bill[] = [
         discountName: 'VIP会员85折',
         discountType: 'coupon',
         originalAmount: 9526,
-        discountAmount: 1428.9,
-        finalAmount: 8097.1
+        discountAmount: 500,
+        finalAmount: 9026
       },
       {
         discountId: 'd004',
         discountName: '满1000减150',
         discountType: 'full_reduction',
-        originalAmount: 8097.1,
-        discountAmount: 1050,
-        finalAmount: 7047.1
+        originalAmount: 9026,
+        discountAmount: 1350,
+        finalAmount: 7676
       },
       {
         discountId: 'd005',
         discountName: '长住95折',
         discountType: 'coupon',
-        originalAmount: 7047.1,
-        discountAmount: 352.36,
-        finalAmount: 6694.74
+        originalAmount: 7676,
+        discountAmount: 383.8,
+        finalAmount: 7292.2
       }
     ],
     issueDate: '2026-06-17',
     paidAt: '2026-06-17 09:30:00',
     remark: '尾款离店时支付',
-    createdAt: '2026-06-17 09:00:00'
+    createdAt: '2026-06-17 09:00:00',
+    hadNegativeProtection: false
   },
   {
     id: 'bl004',

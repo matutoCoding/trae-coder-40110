@@ -56,21 +56,32 @@ const RecurringPage: React.FC = () => {
     const todayStr = formatDate(new Date(), 'YYYY-MM-DD');
     const nextDates = generateWeeklyDates(todayStr, rule.weekdays, 4);
 
-    const newDates = nextDates.filter(d => !existingDates.has(d.checkIn));
+    const seenInThisBatch = new Set<string>();
+    const newDates = nextDates.filter(d => {
+      if (existingDates.has(d.checkIn)) return false;
+      if (seenInThisBatch.has(d.checkIn)) return false;
+      seenInThisBatch.add(d.checkIn);
+      return true;
+    });
 
     if (newDates.length === 0) {
       Taro.showModal({
         title: '无需生成',
-        content: '未来4周的预订已全部生成，没有重复的日期需要添加。',
+        content: '未来4周的预订已全部生成，没有可新增的日期。',
         showCancel: false
       });
       console.log('[Recurring] 无可生成日期，全部已存在');
       return;
     }
 
+    const skippedCount = nextDates.length - newDates.length;
+    const confirmContent = skippedCount > 0
+      ? `将根据规则"${rule.name}"生成未来4周共${newDates.length}条新预订（已跳过${skippedCount}条重复或已存在的），确认继续？`
+      : `将根据规则"${rule.name}"生成未来4周共${newDates.length}条新预订，确认继续？`;
+
     Taro.showModal({
       title: '批量生成预订',
-      content: `将根据规则"${rule.name}"生成未来4周共${newDates.length}条新预订（已跳过${nextDates.length - newDates.length}条已存在的），确认继续？`,
+      content: confirmContent,
       confirmText: '生成',
       success: (res) => {
         if (res.confirm) {
@@ -107,6 +118,7 @@ const RecurringPage: React.FC = () => {
             updateRecurrenceRule(rule.id, {
               generatedCount: rule.generatedCount + newDates.length
             });
+            setExpandedId(rule.id);
             Taro.hideLoading();
             Taro.showToast({ title: `成功生成${newDates.length}条预订`, icon: 'success' });
           }, 500);

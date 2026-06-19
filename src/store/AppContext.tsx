@@ -22,7 +22,9 @@ interface AppContextType extends AppState {
   addBookings: (bookings: Booking[]) => void;
   updateBooking: (id: string, updates: Partial<Booking>) => void;
   addBill: (bill: Bill) => void;
+  updateBill: (id: string, updates: Partial<Bill>) => void;
   hasBillForBooking: (bookingId: string) => boolean;
+  getBillForBooking: (bookingId: string) => Bill | undefined;
   updateRecurrenceRule: (id: string, updates: Partial<RecurrenceRule>) => void;
 }
 
@@ -94,9 +96,14 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
           .filter(b => bookings.some(nb => nb.recurringRuleId === b.recurringRuleId))
           .map(b => `${b.roomId}-${b.checkInDate}`)
       );
-      const newBookings = bookings.filter(
-        b => !existingDates.has(`${b.roomId}-${b.checkInDate}`)
-      );
+      const seenInBatch = new Set<string>();
+      const newBookings = bookings.filter(b => {
+        const key = `${b.roomId}-${b.checkInDate}`;
+        if (existingDates.has(key)) return false;
+        if (seenInBatch.has(key)) return false;
+        seenInBatch.add(key);
+        return true;
+      });
       if (newBookings.length < bookings.length) {
         console.log('[AppContext] 跳过重复预订:', bookings.length - newBookings.length, '条');
       }
@@ -123,8 +130,21 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     }));
   };
 
+  const updateBill = (id: string, updates: Partial<Bill>) => {
+    setState(prev => ({
+      ...prev,
+      bills: prev.bills.map(b =>
+        b.id === id ? { ...b, ...updates } : b
+      )
+    }));
+  };
+
   const hasBillForBooking = (bookingId: string): boolean => {
     return state.bills.some(b => b.bookingId === bookingId);
+  };
+
+  const getBillForBooking = (bookingId: string): Bill | undefined => {
+    return state.bills.find(b => b.bookingId === bookingId);
   };
 
   const updateRecurrenceRule = (id: string, updates: Partial<RecurrenceRule>) => {
@@ -146,7 +166,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         addBookings,
         updateBooking,
         addBill,
+        updateBill,
         hasBillForBooking,
+        getBillForBooking,
         updateRecurrenceRule
       }}
     >

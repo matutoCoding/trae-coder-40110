@@ -79,6 +79,13 @@
   font-weight: $font-weight-semibold;
 }
 
+.todayBtn {
+  margin-left: $spacing-md;
+  color: $color-primary;
+  font-weight: $font-weight-medium;
+  text-decoration: underline;
+}
+
 .roomList {
   display: flex;
   flex-direction: column;
@@ -143,7 +150,7 @@
     background: $color-info-bg;
     border: 1rpx solid rgba(100, 181, 246, 0.3);
   }
-  &.today {
+  &.selected, &.today {
     &::after {
       content: '';
       position: absolute;

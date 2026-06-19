@@ -312,22 +312,34 @@
 }
 
 .billAmount {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
   padding-top: $spacing-md;
   margin-top: $spacing-md;
   border-top: 1rpx solid $color-divider;
 }
 
 .amountDetail {
-  font-size: $font-size-xs;
-  color: $color-text-tertiary;
-  line-height: 1.6;
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+}
+
+.amountRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8rpx;
+}
+
+.amountLabel {
+  color: $color-text-secondary;
+}
+
+.amountValue {
+  color: $color-text-primary;
+  font-weight: $font-weight-medium;
 }
 
 .amountFinal {
-  font-size: $font-size-xl;
+  font-size: $font-size-lg;
   font-weight: $font-weight-bold;
   color: $color-price;
 }

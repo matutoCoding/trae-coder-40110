@@ -35,4 +35,5 @@ export interface Bill {
   paidAt?: string;
   remark?: string;
   createdAt: string;
+  hadNegativeProtection?: boolean;
 }
