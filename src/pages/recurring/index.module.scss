@@ -221,3 +221,176 @@
   background: $color-primary-bg;
   border-radius: $radius-xs;
 }
+
+.previewMask {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 999;
+  padding: $spacing-lg;
+}
+
+.previewContent {
+  width: 100%;
+  max-width: 680rpx;
+  max-height: 90vh;
+  background: $color-bg-card;
+  border-radius: $radius-xl;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.previewHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: $spacing-lg;
+  border-bottom: 1rpx solid $color-divider;
+}
+
+.previewTitle {
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+}
+
+.previewClose {
+  font-size: $font-size-lg;
+  color: $color-text-tertiary;
+  padding: 8rpx;
+}
+
+.previewRuleInfo {
+  padding: $spacing-md $spacing-lg;
+  background: $color-primary-bg;
+}
+
+.previewRuleName {
+  font-size: $font-size-sm;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+}
+
+.previewRuleMeta {
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+  margin-top: 4rpx;
+}
+
+.previewStats {
+  display: flex;
+  padding: $spacing-md $spacing-lg;
+  border-bottom: 1rpx solid $color-divider;
+  gap: $spacing-lg;
+}
+
+.previewStatItem {
+  flex: 1;
+  text-align: center;
+}
+
+.previewStatValue {
+  font-size: $font-size-xl;
+  font-weight: $font-weight-bold;
+}
+
+.previewStatLabel {
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  margin-top: 4rpx;
+}
+
+.previewList {
+  padding: $spacing-md $spacing-lg;
+  flex: 1;
+}
+
+.previewItem {
+  display: flex;
+  gap: $spacing-md;
+  padding: $spacing-md;
+  border-radius: $radius-md;
+  margin-bottom: $spacing-sm;
+  align-items: center;
+
+  &.preview-new {
+    background: rgba(76, 175, 80, 0.08);
+    border: 1rpx solid rgba(76, 175, 80, 0.2);
+  }
+  &.preview-conflict {
+    background: rgba(244, 67, 54, 0.08);
+    border: 1rpx solid rgba(244, 67, 54, 0.2);
+  }
+  &.preview-exists {
+    background: rgba(158, 158, 158, 0.08);
+    border: 1rpx solid rgba(158, 158, 158, 0.2);
+  }
+}
+
+.previewItemDate {
+  flex-shrink: 0;
+  width: 100rpx;
+  text-align: center;
+}
+
+.previewItemDay {
+  font-size: $font-size-lg;
+  font-weight: $font-weight-bold;
+  color: $color-text-primary;
+}
+
+.previewItemWeekday {
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}
+
+.previewItemInfo {
+  flex: 1;
+}
+
+.previewItemTitle {
+  font-size: $font-size-sm;
+  font-weight: $font-weight-medium;
+  color: $color-text-primary;
+}
+
+.previewItemDesc {
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  margin-top: 4rpx;
+}
+
+.previewFooter {
+  display: flex;
+  gap: $spacing-sm;
+  padding: $spacing-md $spacing-lg;
+  border-top: 1rpx solid $color-divider;
+}
+
+.previewCancelBtn {
+  flex: 1;
+  padding: $spacing-sm;
+  text-align: center;
+  background: $color-bg-hover;
+  color: $color-text-secondary;
+  border-radius: $radius-button;
+  font-size: $font-size-sm;
+}
+
+.previewConfirmBtn {
+  flex: 2;
+  padding: $spacing-sm;
+  text-align: center;
+  background: linear-gradient(135deg, $color-primary 0%, $color-primary-light 100%);
+  color: $color-text-white;
+  border-radius: $radius-button;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-medium;
+}

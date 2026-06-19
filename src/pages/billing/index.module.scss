@@ -67,7 +67,177 @@
   border-radius: $radius-lg;
   box-shadow: $shadow-card;
   padding: $spacing-lg;
-  margin-bottom: $spacing-lg;
+  margin-bottom: $spacing-md;
+}
+
+.payBtn {
+  margin-top: $spacing-md;
+  padding: $spacing-sm;
+  background: linear-gradient(135deg, $color-primary 0%, $color-primary-light 100%);
+  color: $color-text-white;
+  text-align: center;
+  border-radius: $radius-button;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-medium;
+}
+
+.payModalMask {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 999;
+  padding: $spacing-lg;
+}
+
+.payModalContent {
+  width: 100%;
+  max-width: 650rpx;
+  background: $color-bg-card;
+  border-radius: $radius-xl;
+  overflow: hidden;
+}
+
+.payModalHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: $spacing-lg;
+  border-bottom: 1rpx solid $color-divider;
+}
+
+.payModalTitle {
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+}
+
+.payModalClose {
+  font-size: $font-size-lg;
+  color: $color-text-tertiary;
+  padding: 8rpx;
+}
+
+.payModalInfo {
+  padding: $spacing-md $spacing-lg;
+  background: $color-primary-bg;
+}
+
+.payBillNo {
+  font-size: $font-size-sm;
+  font-weight: $font-weight-medium;
+  color: $color-text-primary;
+}
+
+.payCustomer {
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+  margin-top: 4rpx;
+}
+
+.payAmountRow {
+  display: flex;
+  justify-content: space-between;
+  padding: $spacing-sm $spacing-lg;
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+
+  &:not(:last-child) {
+    border-bottom: 1rpx solid $color-divider;
+  }
+}
+
+.payAmountLabel {
+  color: $color-text-secondary;
+}
+
+.payAmountValue {
+  color: $color-text-primary;
+  font-weight: $font-weight-medium;
+}
+
+.payInputWrap {
+  padding: $spacing-md $spacing-lg;
+  border-top: 16rpx solid $color-bg-page;
+}
+
+.payInputLabel {
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+  margin-bottom: $spacing-sm;
+  display: block;
+}
+
+.payInputRow {
+  display: flex;
+  align-items: center;
+  background: $color-bg-page;
+  border-radius: $radius-md;
+  padding: 0 $spacing-md;
+}
+
+.payInputPrefix {
+  font-size: $font-size-lg;
+  font-weight: $font-weight-bold;
+  color: $color-price;
+  margin-right: 8rpx;
+}
+
+.payInputField {
+  flex: 1;
+  height: 88rpx;
+  font-size: $font-size-lg;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+}
+
+.payQuickBtns {
+  display: flex;
+  gap: $spacing-sm;
+  margin-top: $spacing-sm;
+  flex-wrap: wrap;
+}
+
+.payQuickBtn {
+  padding: $spacing-xs $spacing-md;
+  background: $color-primary-bg;
+  color: $color-primary;
+  border-radius: $radius-xs;
+  font-size: $font-size-xs;
+  font-weight: $font-weight-medium;
+}
+
+.payModalFooter {
+  display: flex;
+  gap: $spacing-sm;
+  padding: $spacing-md $spacing-lg;
+  border-top: 1rpx solid $color-divider;
+}
+
+.payCancelBtn {
+  flex: 1;
+  padding: $spacing-sm;
+  text-align: center;
+  background: $color-bg-hover;
+  color: $color-text-secondary;
+  border-radius: $radius-button;
+  font-size: $font-size-sm;
+}
+
+.payConfirmBtn {
+  flex: 2;
+  padding: $spacing-sm;
+  text-align: center;
+  background: linear-gradient(135deg, $color-primary 0%, $color-primary-light 100%);
+  color: $color-text-white;
+  border-radius: $radius-button;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-medium;
 }
 
 .cardTitle {

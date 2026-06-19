@@ -6,14 +6,20 @@ import DiscountTag from '@/components/DiscountTag';
 import EmptyState from '@/components/EmptyState';
 import { useAppStore } from '@/store/AppContext';
 import { calculateDiscount, formatDiscountValue } from '@/utils/discount';
+import { formatDate } from '@/utils/date';
 import type { BillStatus } from '@/types/billing';
+import type { Bill } from '@/types/billing';
 import type { Discount } from '@/types/discount';
 
 const BillingPage: React.FC = () => {
-  const { bills, discounts, discountOrder, updateDiscountOrder } = useAppStore();
+  const { bills, discounts, discountOrder, updateDiscountOrder, updateBill } = useAppStore();
   const [activeTab, setActiveTab] = useState<'list' | 'calc'>('list');
   const [filterStatus, setFilterStatus] = useState<BillStatus | 'all'>('all');
   const [inputAmount, setInputAmount] = useState<string>('1288');
+
+  const [payModalVisible, setPayModalVisible] = useState(false);
+  const [payingBill, setPayingBill] = useState<Bill | null>(null);
+  const [payAmount, setPayAmount] = useState('');
 
   const enabledDiscounts = useMemo(() =>
     discounts.filter(d => d.isEnabled),
@@ -55,6 +61,45 @@ const BillingPage: React.FC = () => {
     console.log('[Billing] 调整优惠顺序:', newOrder);
   };
 
+  const openPayModal = (bill: Bill) => {
+    if (bill.status === 'paid' || bill.status === 'refunded') return;
+    const remaining = bill.finalAmount - bill.paidAmount;
+    setPayingBill(bill);
+    setPayAmount(remaining.toFixed(2));
+    setPayModalVisible(true);
+  };
+
+  const handleConfirmPay = () => {
+    if (!payingBill) return;
+
+    const amount = parseFloat(payAmount);
+    if (isNaN(amount) || amount <= 0) {
+      Taro.showToast({ title: '请输入有效金额', icon: 'none' });
+      return;
+    }
+
+    const remaining = payingBill.finalAmount - payingBill.paidAmount;
+    if (amount > remaining + 0.01) {
+      Taro.showToast({ title: `收款金额不能超过待收¥${remaining.toFixed(2)}`, icon: 'none' });
+      return;
+    }
+
+    const newPaidAmount = Number((payingBill.paidAmount + amount).toFixed(2));
+    const isFullyPaid = Math.abs(newPaidAmount - payingBill.finalAmount) < 0.01;
+
+    updateBill(payingBill.id, {
+      paidAmount: newPaidAmount,
+      status: isFullyPaid ? 'paid' : 'partial',
+      statusText: isFullyPaid ? '已支付' : '部分支付',
+      paidAt: isFullyPaid ? formatDate(new Date(), 'YYYY-MM-DD HH:mm:ss') : payingBill.paidAt
+    });
+
+    console.log('[Billing] 收款成功:', { billId: payingBill.id, amount, newPaidAmount, isFullyPaid });
+    Taro.showToast({ title: isFullyPaid ? '已全额收款' : '收款成功', icon: 'success' });
+    setPayModalVisible(false);
+    setPayingBill(null);
+  };
+
   const statusFilters: { key: BillStatus | 'all'; label: string }[] = [
     { key: 'all', label: '全部' },
     { key: 'unpaid', label: '待支付' },
@@ -87,6 +132,9 @@ const BillingPage: React.FC = () => {
             <View className={styles.summarySub}>
               <Text className={styles.summarySubItem}>账单总数：{bills.length}</Text>
               <Text className={styles.summarySubItem}>待支付：{bills.filter(b => b.status === 'unpaid').length}笔</Text>
+              {bills.filter(b => b.status === 'partial').length > 0 && (
+                <Text className={styles.summarySubItem}>部分支付：{bills.filter(b => b.status === 'partial').length}笔</Text>
+              )}
             </View>
           </View>
 
@@ -105,89 +153,108 @@ const BillingPage: React.FC = () => {
           {filteredBills.length === 0 ? (
             <EmptyState icon="📑" title="暂无账单" desc="稍后再来查看吧" />
           ) : (
-            filteredBills.map(bill => (
-              <View key={bill.id} className={styles.billCard}>
-                <View className={styles.billHeader}>
-                  <View>
-                    <Text className={styles.billNo}>{bill.billNo}</Text>
-                    <Text className={styles.billDate}>
-                      开具日期：{bill.issueDate}
+            filteredBills.map(bill => {
+              const remaining = bill.finalAmount - bill.paidAmount;
+              const canPay = bill.status === 'unpaid' || bill.status === 'partial';
+              return (
+                <View key={bill.id} className={styles.billCard}>
+                  <View className={styles.billHeader}>
+                    <View>
+                      <Text className={styles.billNo}>{bill.billNo}</Text>
+                      <Text className={styles.billDate}>
+                        开具日期：{bill.issueDate}
+                      </Text>
+                    </View>
+                    <View className={`${styles.billStatus} ${styles[bill.status]}`}>
+                      {bill.statusText}
+                    </View>
+                  </View>
+
+                  <View className={styles.billInfo}>
+                    <Text className={styles.billInfoLabel}>客户</Text>
+                    <Text className={styles.billInfoValue}>
+                      {bill.customerName} {bill.petName ? `· ${bill.petName}` : ''}
                     </Text>
                   </View>
-                  <View className={`${styles.billStatus} ${styles[bill.status]}`}>
-                    {bill.statusText}
-                  </View>
-                </View>
-
-                <View className={styles.billInfo}>
-                  <Text className={styles.billInfoLabel}>客户</Text>
-                  <Text className={styles.billInfoValue}>
-                    {bill.customerName} {bill.petName ? `· ${bill.petName}` : ''}
-                  </Text>
-                </View>
-                <View className={styles.billInfo}>
-                  <Text className={styles.billInfoLabel}>项目</Text>
-                  <Text className={styles.billInfoValue}>
-                    {bill.items.map(i => i.name).join('、')}
-                  </Text>
-                </View>
-                {bill.discountApplications.length > 0 && (
                   <View className={styles.billInfo}>
-                    <Text className={styles.billInfoLabel}>优惠</Text>
-                    <View>
-                      {bill.discountApplications.slice(0, 2).map(app => (
-                        <DiscountTag
-                          key={app.discountId}
-                          discount={{
-                            id: app.discountId,
-                            name: app.discountName,
-                            type: app.discountType,
-                            typeText: '',
-                            scope: 'all',
-                            scopeText: '',
-                            description: '',
-                            value: 0,
-                            minAmount: 0,
-                            priority: 0,
-                            isEnabled: true
-                          }}
-                          showValue={false}
-                        />
-                      ))}
-                    </View>
+                    <Text className={styles.billInfoLabel}>项目</Text>
+                    <Text className={styles.billInfoValue}>
+                      {bill.items.map(i => i.name).join('、')}
+                    </Text>
                   </View>
-                )}
+                  {bill.discountApplications.length > 0 && (
+                    <View className={styles.billInfo}>
+                      <Text className={styles.billInfoLabel}>优惠</Text>
+                      <View>
+                        {bill.discountApplications.slice(0, 2).map(app => (
+                          <DiscountTag
+                            key={app.discountId}
+                            discount={{
+                              id: app.discountId,
+                              name: app.discountName,
+                              type: app.discountType,
+                              typeText: '',
+                              scope: 'all',
+                              scopeText: '',
+                              description: '',
+                              value: 0,
+                              minAmount: 0,
+                              priority: 0,
+                              isEnabled: true
+                            }}
+                            showValue={false}
+                          />
+                        ))}
+                      </View>
+                    </View>
+                  )}
 
-                <View className={styles.billAmount}>
-                  <View className={styles.amountDetail}>
-                    <View className={styles.amountRow}>
-                      <Text className={styles.amountLabel}>原价</Text>
-                      <Text className={styles.amountValue}>¥{bill.originalAmount.toFixed(2)}</Text>
-                    </View>
-                    <View className={styles.amountRow}>
-                      <Text className={styles.amountLabel}>优惠合计</Text>
-                      <Text className={styles.amountValue} style={{ color: '#4CAF50' }}>-¥{bill.discountAmount.toFixed(2)}</Text>
-                    </View>
-                    {bill.paidAmount > 0 && (
+                  <View className={styles.billAmount}>
+                    <View className={styles.amountDetail}>
                       <View className={styles.amountRow}>
-                        <Text className={styles.amountLabel}>已付</Text>
-                        <Text className={styles.amountValue}>¥{bill.paidAmount.toFixed(2)}</Text>
+                        <Text className={styles.amountLabel}>原价</Text>
+                        <Text className={styles.amountValue}>¥{bill.originalAmount.toFixed(2)}</Text>
                       </View>
-                    )}
-                    {bill.hadNegativeProtection && (
                       <View className={styles.amountRow}>
-                        <Text className={styles.amountLabel} style={{ color: '#FF9800' }}>负值兜底</Text>
-                        <Text className={styles.amountValue} style={{ color: '#FF9800' }}>已启用</Text>
+                        <Text className={styles.amountLabel}>优惠合计</Text>
+                        <Text className={styles.amountValue} style={{ color: '#4CAF50' }}>-¥{bill.discountAmount.toFixed(2)}</Text>
                       </View>
-                    )}
-                    <View className={styles.amountRow} style={{ marginTop: 8, paddingTop: 8, borderTop: '1rpx solid #eee' }}>
-                      <Text className={styles.amountLabel} style={{ fontWeight: 600 }}>应付金额</Text>
-                      <Text className={styles.amountFinal}>¥{bill.finalAmount.toFixed(2)}</Text>
+                      {bill.paidAmount > 0 && (
+                        <View className={styles.amountRow}>
+                          <Text className={styles.amountLabel}>已付</Text>
+                          <Text className={styles.amountValue}>¥{bill.paidAmount.toFixed(2)}</Text>
+                        </View>
+                      )}
+                      {canPay && remaining > 0 && (
+                        <View className={styles.amountRow}>
+                          <Text className={styles.amountLabel} style={{ color: '#FF8C42' }}>待收</Text>
+                          <Text className={styles.amountValue} style={{ color: '#FF8C42', fontWeight: 600 }}>¥{remaining.toFixed(2)}</Text>
+                        </View>
+                      )}
+                      {bill.hadNegativeProtection && (
+                        <View className={styles.amountRow}>
+                          <Text className={styles.amountLabel} style={{ color: '#FF9800' }}>负值兜底</Text>
+                          <Text className={styles.amountValue} style={{ color: '#FF9800' }}>已启用</Text>
+                        </View>
+                      )}
+                      <View className={styles.amountRow} style={{ marginTop: 8, paddingTop: 8, borderTop: '1rpx solid #eee' }}>
+                        <Text className={styles.amountLabel} style={{ fontWeight: 600 }}>应付金额</Text>
+                        <Text className={styles.amountFinal}>¥{bill.finalAmount.toFixed(2)}</Text>
+                      </View>
                     </View>
                   </View>
+
+                  {canPay && (
+                    <View
+                      className={styles.payBtn}
+                      onClick={() => openPayModal(bill)}
+                    >
+                      {bill.status === 'partial' ? `继续收款（剩余¥${remaining.toFixed(2)}）` : '立即收款'}
+                    </View>
+                  )}
                 </View>
-              </View>
-            ))
+              );
+            })
           )}
         </ScrollView>
       ) : (
@@ -307,6 +374,94 @@ const BillingPage: React.FC = () => {
             </View>
           </View>
         </ScrollView>
+      )}
+
+      {payModalVisible && payingBill && (
+        <View className={styles.payModalMask} onClick={() => setPayModalVisible(false)}>
+          <View className={styles.payModalContent} onClick={(e) => e.stopPropagation()}>
+            <View className={styles.payModalHeader}>
+              <Text className={styles.payModalTitle}>
+                {payingBill.status === 'partial' ? '继续收款' : '账单收款'}
+              </Text>
+              <Text className={styles.payModalClose} onClick={() => setPayModalVisible(false)}>✕</Text>
+            </View>
+
+            <View className={styles.payModalInfo}>
+              <View className={styles.payBillNo}>账单号：{payingBill.billNo}</View>
+              <View className={styles.payCustomer}>{payingBill.customerName} · {payingBill.petName || ''}</View>
+            </View>
+
+            <View className={styles.payAmountRow}>
+              <Text className={styles.payAmountLabel}>应付总额</Text>
+              <Text className={styles.payAmountValue}>¥{payingBill.finalAmount.toFixed(2)}</Text>
+            </View>
+            <View className={styles.payAmountRow}>
+              <Text className={styles.payAmountLabel}>已付金额</Text>
+              <Text className={styles.payAmountValue}>¥{payingBill.paidAmount.toFixed(2)}</Text>
+            </View>
+            <View className={styles.payAmountRow} style={{ color: '#FF8C42' }}>
+              <Text className={styles.payAmountLabel}>待收金额</Text>
+              <Text className={styles.payAmountValue} style={{ color: '#FF8C42', fontWeight: 700 }}>
+                ¥{(payingBill.finalAmount - payingBill.paidAmount).toFixed(2)}
+              </Text>
+            </View>
+
+            <View className={styles.payInputWrap}>
+              <Text className={styles.payInputLabel}>本次收款金额</Text>
+              <View className={styles.payInputRow}>
+                <Text className={styles.payInputPrefix}>¥</Text>
+                <Input
+                  className={styles.payInputField}
+                  type="digit"
+                  value={payAmount}
+                  onInput={(e) => setPayAmount(e.detail.value)}
+                  placeholder="请输入收款金额"
+                />
+              </View>
+              <View className={styles.payQuickBtns}>
+                <View
+                  className={styles.payQuickBtn}
+                  onClick={() => setPayAmount((payingBill.finalAmount - payingBill.paidAmount).toFixed(2))}
+                >
+                  全额收款
+                </View>
+                <View
+                  className={styles.payQuickBtn}
+                  onClick={() => setPayAmount('100')}
+                >
+                  ¥100
+                </View>
+                <View
+                  className={styles.payQuickBtn}
+                  onClick={() => setPayAmount('500')}
+                >
+                  ¥500
+                </View>
+                <View
+                  className={styles.payQuickBtn}
+                  onClick={() => setPayAmount('1000')}
+                >
+                  ¥1000
+                </View>
+              </View>
+            </View>
+
+            <View className={styles.payModalFooter}>
+              <View
+                className={styles.payCancelBtn}
+                onClick={() => setPayModalVisible(false)}
+              >
+                取消
+              </View>
+              <View
+                className={styles.payConfirmBtn}
+                onClick={handleConfirmPay}
+              >
+                确认收款
+              </View>
+            </View>
+          </View>
+        </View>
       )}
     </View>
   );

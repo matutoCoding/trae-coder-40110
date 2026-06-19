@@ -189,3 +189,201 @@
     color: $color-text-tertiary;
   }
 }
+
+.modalMask {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 999;
+  padding: $spacing-lg;
+}
+
+.modalContent {
+  width: 100%;
+  max-width: 650rpx;
+  max-height: 85vh;
+  background: $color-bg-card;
+  border-radius: $radius-xl;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.modalHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: $spacing-lg;
+  border-bottom: 1rpx solid $color-divider;
+}
+
+.modalTitle {
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+}
+
+.modalClose {
+  font-size: $font-size-lg;
+  color: $color-text-tertiary;
+  padding: 8rpx;
+}
+
+.modalRoom {
+  padding: $spacing-md $spacing-lg;
+  background: $color-primary-bg;
+}
+
+.modalRoomName {
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+}
+
+.modalRoomNo {
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+  margin-top: 4rpx;
+}
+
+.modalRoomDate {
+  display: flex;
+  align-items: center;
+  margin-top: $spacing-sm;
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+}
+
+.modalStatusBadge {
+  padding: 4rpx 12rpx;
+  border-radius: $radius-xs;
+  font-size: $font-size-xs;
+
+  &.available {
+    background: $color-success-bg;
+    color: $color-success;
+  }
+  &.occupied {
+    background: $color-warning-bg;
+    color: $color-warning;
+  }
+  &.cleaning {
+    background: $color-info-bg;
+    color: $color-info;
+  }
+  &.maintenance {
+    background: $color-bg-hover;
+    color: $color-text-tertiary;
+  }
+}
+
+.modalBooking {
+  padding: $spacing-md $spacing-lg $spacing-lg;
+  overflow-y: auto;
+}
+
+.modalSectionTitle {
+  font-size: $font-size-sm;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+  margin-bottom: $spacing-sm;
+}
+
+.modalBookingCard {
+  background: $color-bg-page;
+  border-radius: $radius-md;
+  padding: $spacing-md;
+}
+
+.modalPetRow {
+  display: flex;
+  align-items: center;
+  margin-bottom: $spacing-md;
+  padding-bottom: $spacing-md;
+  border-bottom: 1rpx solid $color-divider;
+}
+
+.modalPetAvatar {
+  width: 80rpx;
+  height: 80rpx;
+  border-radius: $radius-round;
+  margin-right: $spacing-sm;
+}
+
+.modalPetInfo {
+  flex: 1;
+}
+
+.modalPetName {
+  font-size: $font-size-sm;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+}
+
+.modalPetMeta {
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  margin-top: 4rpx;
+}
+
+.modalBookingStatus {
+  padding: 4rpx 16rpx;
+  border-radius: $radius-button;
+  font-size: $font-size-xs;
+  font-weight: $font-weight-medium;
+
+  &.checked_in {
+    background: $color-warning-bg;
+    color: $color-warning;
+  }
+  &.confirmed {
+    background: $color-primary-bg;
+    color: $color-primary;
+  }
+  &.pending {
+    background: $color-error-bg;
+    color: $color-error;
+  }
+  &.checked_out {
+    background: $color-success-bg;
+    color: $color-success;
+  }
+}
+
+.modalInfoRow {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: $spacing-sm;
+  font-size: $font-size-sm;
+}
+
+.modalInfoLabel {
+  color: $color-text-secondary;
+}
+
+.modalInfoValue {
+  color: $color-text-primary;
+  text-align: right;
+  max-width: 60%;
+}
+
+.modalGoBtn {
+  margin-top: $spacing-md;
+  padding: $spacing-sm;
+  background: $color-primary;
+  color: $color-text-white;
+  text-align: center;
+  border-radius: $radius-button;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-medium;
+}
+
+.modalEmpty {
+  padding: $spacing-xl $spacing-lg;
+}

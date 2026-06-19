@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { View, Text, Image, Input } from '@tarojs/components';
+import { View, Text, Image, Input, ScrollView } from '@tarojs/components';
 import Taro from '@tarojs/taro';
 import styles from './index.module.scss';
 import EmptyState from '@/components/EmptyState';
@@ -10,6 +10,13 @@ import { mockRooms } from '@/data/rooms';
 
 interface RuleWithBookings extends RecurrenceRule {
   generatedBookings: Booking[];
+}
+
+interface PreviewItem {
+  checkIn: string;
+  checkOut: string;
+  status: 'new' | 'conflict' | 'exists';
+  reason?: string;
 }
 
 const RecurringPage: React.FC = () => {
@@ -26,6 +33,10 @@ const RecurringPage: React.FC = () => {
   const [editCheckIn, setEditCheckIn] = useState('');
   const [editCheckOut, setEditCheckOut] = useState('');
   const [editPrice, setEditPrice] = useState('');
+
+  const [previewVisible, setPreviewVisible] = useState(false);
+  const [previewRule, setPreviewRule] = useState<RuleWithBookings | null>(null);
+  const [previewItems, setPreviewItems] = useState<PreviewItem[]>([]);
 
   const rulesWithBookings = useMemo<RuleWithBookings[]>(() =>
     recurrenceRules.map(rule => ({
@@ -49,82 +60,109 @@ const RecurringPage: React.FC = () => {
   };
 
   const handleGenerate = (rule: RuleWithBookings) => {
-    const existingDates = new Set(
+    const existingRuleDates = new Set(
       rule.generatedBookings.map(b => b.checkInDate)
     );
 
     const todayStr = formatDate(new Date(), 'YYYY-MM-DD');
     const nextDates = generateWeeklyDates(todayStr, rule.weekdays, 4);
 
-    const seenInThisBatch = new Set<string>();
-    const newDates = nextDates.filter(d => {
-      if (existingDates.has(d.checkIn)) return false;
-      if (seenInThisBatch.has(d.checkIn)) return false;
-      seenInThisBatch.add(d.checkIn);
-      return true;
-    });
-
-    if (newDates.length === 0) {
-      Taro.showModal({
-        title: '无需生成',
-        content: '未来4周的预订已全部生成，没有可新增的日期。',
-        showCancel: false
-      });
-      console.log('[Recurring] 无可生成日期，全部已存在');
-      return;
-    }
-
-    const skippedCount = nextDates.length - newDates.length;
-    const confirmContent = skippedCount > 0
-      ? `将根据规则"${rule.name}"生成未来4周共${newDates.length}条新预订（已跳过${skippedCount}条重复或已存在的），确认继续？`
-      : `将根据规则"${rule.name}"生成未来4周共${newDates.length}条新预订，确认继续？`;
-
-    Taro.showModal({
-      title: '批量生成预订',
-      content: confirmContent,
-      confirmText: '生成',
-      success: (res) => {
-        if (res.confirm) {
-          console.log('[Recurring] 批量生成预订:', { ruleId: rule.id, count: newDates.length, dates: newDates });
-          Taro.showLoading({ title: '生成中...' });
-
-          const room = mockRooms.find(r => r.id === rule.roomId);
-          const newBookings: Booking[] = newDates.map((d, idx) => {
-            const days = getDaysDiff(d.checkIn, d.checkOut);
-            return {
-              id: `bk_gen_${rule.id}_${Date.now()}_${idx}`,
-              orderNo: `DD${Date.now()}${idx}`,
-              petId: rule.petId,
-              pet: rule.pet,
-              roomId: rule.roomId,
-              roomName: rule.roomName.split('（')[0],
-              roomNumber: room?.roomNumber || '',
-              checkInDate: d.checkIn,
-              checkOutDate: d.checkOut,
-              days,
-              dailyPrice: rule.dailyPrice,
-              baseAmount: Number((days * rule.dailyPrice).toFixed(2)),
-              status: 'confirmed',
-              statusText: '已确认',
-              customerName: rule.pet.name + '主人',
-              customerPhone: '',
-              recurringRuleId: rule.id,
-              createdAt: formatDate(new Date(), 'YYYY-MM-DD HH:mm:ss')
-            };
-          });
-
-          setTimeout(() => {
-            addBookings(newBookings);
-            updateRecurrenceRule(rule.id, {
-              generatedCount: rule.generatedCount + newDates.length
-            });
-            setExpandedId(rule.id);
-            Taro.hideLoading();
-            Taro.showToast({ title: `成功生成${newDates.length}条预订`, icon: 'success' });
-          }, 500);
+    const roomConflictMap = new Map<string, Booking>();
+    bookings.forEach(b => {
+      if (b.roomId === rule.roomId && (b.status === 'checked_in' || b.status === 'confirmed')) {
+        const d = new Date(b.checkInDate);
+        const end = new Date(b.checkOutDate);
+        while (d < end) {
+          const ds = formatDate(d, 'YYYY-MM-DD');
+          if (!roomConflictMap.has(ds)) {
+            roomConflictMap.set(ds, b);
+          }
+          d.setDate(d.getDate() + 1);
         }
       }
     });
+
+    const seenInBatch = new Set<string>();
+    const items: PreviewItem[] = [];
+
+    for (const d of nextDates) {
+      if (seenInBatch.has(d.checkIn)) continue;
+      seenInBatch.add(d.checkIn);
+
+      if (existingRuleDates.has(d.checkIn)) {
+        items.push({ ...d, status: 'exists', reason: '本规则已生成' });
+      } else if (roomConflictMap.has(d.checkIn)) {
+        const conflict = roomConflictMap.get(d.checkIn)!;
+        items.push({ ...d, status: 'conflict', reason: `与${conflict.pet?.name || '其他'}预订冲突` });
+      } else {
+        items.push({ ...d, status: 'new' });
+      }
+    }
+
+    const newCount = items.filter(i => i.status === 'new').length;
+    if (newCount === 0) {
+      const conflictCount = items.filter(i => i.status === 'conflict').length;
+      const existCount = items.filter(i => i.status === 'exists').length;
+      let msg = '未来4周的预订已全部生成';
+      if (conflictCount > 0) msg += `，${conflictCount}条因房间冲突跳过`;
+      if (existCount > 0) msg += `，${existCount}条已存在`;
+      Taro.showModal({
+        title: '无需生成',
+        content: msg + '，没有可新增的日期。',
+        showCancel: false
+      });
+      return;
+    }
+
+    setPreviewRule(rule);
+    setPreviewItems(items);
+    setPreviewVisible(true);
+  };
+
+  const doGenerateFromPreview = () => {
+    if (!previewRule || previewItems.length === 0) return;
+
+    const newDates = previewItems.filter(i => i.status === 'new');
+    const rule = previewRule;
+
+    console.log('[Recurring] 从预览确认生成:', { ruleId: rule.id, count: newDates.length });
+    Taro.showLoading({ title: '生成中...' });
+    setPreviewVisible(false);
+
+    const room = mockRooms.find(r => r.id === rule.roomId);
+    const newBookings: Booking[] = newDates.map((d, idx) => {
+      const days = getDaysDiff(d.checkIn, d.checkOut);
+      return {
+        id: `bk_gen_${rule.id}_${Date.now()}_${idx}`,
+        orderNo: `DD${Date.now()}${idx}`,
+        petId: rule.petId,
+        pet: rule.pet,
+        roomId: rule.roomId,
+        roomName: rule.roomName.split('（')[0],
+        roomNumber: room?.roomNumber || '',
+        checkInDate: d.checkIn,
+        checkOutDate: d.checkOut,
+        days,
+        dailyPrice: rule.dailyPrice,
+        baseAmount: Number((days * rule.dailyPrice).toFixed(2)),
+        status: 'confirmed',
+        statusText: '已确认',
+        customerName: rule.pet.name + '主人',
+        customerPhone: '',
+        recurringRuleId: rule.id,
+        createdAt: formatDate(new Date(), 'YYYY-MM-DD HH:mm:ss')
+      };
+    });
+
+    setTimeout(() => {
+      addBookings(newBookings);
+      updateRecurrenceRule(rule.id, {
+        generatedCount: rule.generatedCount + newDates.length
+      });
+      setExpandedId(rule.id);
+      Taro.hideLoading();
+      Taro.showToast({ title: `成功生成${newDates.length}条预订`, icon: 'success' });
+    }, 500);
   };
 
   const startEditBooking = (booking: Booking) => {
@@ -358,6 +396,98 @@ const RecurringPage: React.FC = () => {
             )}
           </View>
         ))
+      )}
+
+      {previewVisible && previewRule && (
+        <View className={styles.previewMask} onClick={() => setPreviewVisible(false)}>
+          <View className={styles.previewContent} onClick={(e) => e.stopPropagation()}>
+            <View className={styles.previewHeader}>
+              <Text className={styles.previewTitle}>生成预览</Text>
+              <Text className={styles.previewClose} onClick={() => setPreviewVisible(false)}>✕</Text>
+            </View>
+
+            <View className={styles.previewRuleInfo}>
+              <Text className={styles.previewRuleName}>{previewRule.name}</Text>
+              <Text className={styles.previewRuleMeta}>
+                {previewRule.roomName} · ¥{previewRule.dailyPrice}/晚 · 未来4周
+              </Text>
+            </View>
+
+            <View className={styles.previewStats}>
+              <View className={styles.previewStatItem}>
+                <Text className={styles.previewStatValue} style={{ color: '#4CAF50' }}>
+                  {previewItems.filter(i => i.status === 'new').length}
+                </Text>
+                <Text className={styles.previewStatLabel}>可生成</Text>
+              </View>
+              <View className={styles.previewStatItem}>
+                <Text className={styles.previewStatValue} style={{ color: '#f44336' }}>
+                  {previewItems.filter(i => i.status === 'conflict').length}
+                </Text>
+                <Text className={styles.previewStatLabel}>房间冲突</Text>
+              </View>
+              <View className={styles.previewStatItem}>
+                <Text className={styles.previewStatValue} style={{ color: '#999' }}>
+                  {previewItems.filter(i => i.status === 'exists').length}
+                </Text>
+                <Text className={styles.previewStatLabel}>已存在</Text>
+              </View>
+            </View>
+
+            <ScrollView scrollY style={{ maxHeight: 500 }} className={styles.previewList}>
+              {previewItems.map((item, idx) => (
+                <View
+                  key={idx}
+                  className={`${styles.previewItem} ${styles[`preview-${item.status}`]}`}
+                >
+                  <View className={styles.previewItemDate}>
+                    <Text className={styles.previewItemDay}>{item.checkIn.slice(5)}</Text>
+                    <Text className={styles.previewItemWeekday}>
+                      {getWeekdayName(new Date(item.checkIn).getDay())}
+                    </Text>
+                  </View>
+                  <View className={styles.previewItemInfo}>
+                    {item.status === 'new' && (
+                      <>
+                        <Text className={styles.previewItemTitle}>✅ 可正常生成</Text>
+                        <Text className={styles.previewItemDesc}>
+                          {item.checkIn} → {item.checkOut} · 1晚 · ¥{previewRule.dailyPrice}
+                        </Text>
+                      </>
+                    )}
+                    {item.status === 'conflict' && (
+                      <>
+                        <Text className={styles.previewItemTitle}>⚠️ 房间冲突</Text>
+                        <Text className={styles.previewItemDesc}>{item.reason}</Text>
+                      </>
+                    )}
+                    {item.status === 'exists' && (
+                      <>
+                        <Text className={styles.previewItemTitle}>⏭️ 已存在</Text>
+                        <Text className={styles.previewItemDesc}>{item.reason}</Text>
+                      </>
+                    )}
+                  </View>
+                </View>
+              ))}
+            </ScrollView>
+
+            <View className={styles.previewFooter}>
+              <View
+                className={styles.previewCancelBtn}
+                onClick={() => setPreviewVisible(false)}
+              >
+                取消
+              </View>
+              <View
+                className={styles.previewConfirmBtn}
+                onClick={doGenerateFromPreview}
+              >
+                确认生成 {previewItems.filter(i => i.status === 'new').length} 条
+              </View>
+            </View>
+          </View>
+        </View>
       )}
     </View>
   );
